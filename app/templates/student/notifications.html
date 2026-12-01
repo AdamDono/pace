@@ -1,57 +1,329 @@
 {% extends "student/base_student.html" %}
 {% block page_title %}Notifications{% endblock %}
-{% block content %}
-<div class="p-6">
-  <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold text-gray-900">Notifications</h1>
-    <button onclick="markAllRead()" class="text-sm text-blue-600 hover:text-blue-800">Mark all as read</button>
-  </div>
 
-  {% if notifications %}
-  <div class="space-y-2">
-    {% for notification in notifications %}
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 hover:bg-gray-50 transition {{ 'bg-blue-50' if not notification.read else '' }}">
-      <div class="flex items-start justify-between">
-        <div class="flex items-start space-x-3 flex-1">
-          <div class="flex-shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-            <i class="fas fa-bell text-blue-600"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <h4 class="font-medium text-gray-900">{{ notification.title }}</h4>
-            <p class="text-sm text-gray-600 mt-1">{{ notification.message }}</p>
-            <p class="text-xs text-gray-500 mt-2">{{ notification.created_at.strftime('%b %d, %Y %I:%M %p') }}</p>
-          </div>
+{% block content %}
+<div class="p-4 sm:p-6">
+    {% set unread_total = notifications | selectattr('read', 'equalto', false) | list | length %}
+    {% set graded_total = notifications | selectattr('notification_type', 'in', ['assignment_feedback', 'quiz_graded', 'grade', 'colleague_zero']) | list | length %}
+
+    <!-- Top Summary & Controls Bar -->
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 mb-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-bell text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-extrabold text-gray-900">Activity &amp; Alerts</h2>
+                        <span id="notif-unread-badge"
+                            class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ 'bg-blue-600 text-white' if unread_total > 0 else 'bg-gray-100 text-gray-500' }}">
+                            {{ unread_total }} unread
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-0.5">Grades, feedback, announcements, and course updates in one place.</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-mark-all-read" onclick="markAllRead()"
+                    {% if unread_total == 0 %}disabled{% endif %}
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition
+                    {% if unread_total > 0 %}bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200{% else %}bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed{% endif %}">
+                    <i class="fas fa-check-double text-[11px]"></i>
+                    <span>Mark all read</span>
+                </button>
+                <a href="{{ url_for('notifications.preferences') }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition">
+                    <i class="fas fa-sliders-h text-[11px]"></i>
+                    <span>Preferences</span>
+                </a>
+            </div>
         </div>
-        {% if not notification.read %}
-        <span class="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full"></span>
-        {% endif %}
-      </div>
-      {% if notification.link_url %}
-      <a href="{{ notification.link_url }}" class="mt-3 inline-block text-sm text-blue-600 hover:text-blue-800">
-        View Details →
-      </a>
-      {% endif %}
+
+        <!-- Filter Tabs -->
+        <div class="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-gray-100">
+            <button type="button" data-nfilter="all" onclick="filterNotifications('all')"
+                class="notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm transition">
+                All (<span id="tab-count-all">{{ notifications|length }}</span>)
+            </button>
+            <button type="button" data-nfilter="unread" onclick="filterNotifications('unread')"
+                class="notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200/70 transition">
+                Unread (<span id="tab-count-unread">{{ unread_total }}</span>)
+            </button>
+            <button type="button" data-nfilter="grades" onclick="filterNotifications('grades')"
+                class="notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200/70 transition">
+                Grades &amp; Feedback
+            </button>
+            <button type="button" data-nfilter="other" onclick="filterNotifications('other')"
+                class="notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200/70 transition">
+                Course Updates
+            </button>
+        </div>
     </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="bg-white rounded-xl shadow-sm border p-12 text-center">
-    <i class="fas fa-bell-slash text-6xl text-gray-300 mb-4"></i>
-    <h3 class="text-xl font-semibold text-gray-700 mb-2">No Notifications</h3>
-    <p class="text-gray-500">You're all caught up!</p>
-  </div>
-  {% endif %}
+
+    <!-- Notifications Feed -->
+    {% if notifications %}
+    <div id="notifications-feed" class="space-y-3">
+        {% for notification in notifications %}
+        {% set ntype = (notification.notification_type or 'general')|lower %}
+        {% set ntitle_low = (notification.title or '')|lower %}
+        {% set is_grade = ntype in ('assignment_feedback', 'quiz_graded', 'grade', 'colleague_zero') or 'graded' in ntitle_low or 'redpen' in ntitle_low or 'colleague zero' in ntitle_low %}
+        {% set is_cert = 'certificate' in ntype or 'certificate' in ntitle_low %}
+        {% set is_live = 'live' in ntype or 'classroom' in ntitle_low %}
+        {% set is_announce = 'announcement' in ntype %}
+
+        {% if is_grade %}
+            {% set icon_bg = 'bg-indigo-100 text-indigo-600' %}
+            {% set icon_cls = 'fas fa-clipboard-check' %}
+            {% set cat_label = 'Graded' %}
+            {% set cat_cls = 'bg-indigo-50 text-indigo-700 border-indigo-200' %}
+            {% set cat_group = 'grades' %}
+        {% elif is_cert %}
+            {% set icon_bg = 'bg-amber-100 text-amber-600' %}
+            {% set icon_cls = 'fas fa-award' %}
+            {% set cat_label = 'Certificate' %}
+            {% set cat_cls = 'bg-amber-50 text-amber-700 border-amber-200' %}
+            {% set cat_group = 'other' %}
+        {% elif is_live %}
+            {% set icon_bg = 'bg-purple-100 text-purple-600' %}
+            {% set icon_cls = 'fas fa-video' %}
+            {% set cat_label = 'Live Class' %}
+            {% set cat_cls = 'bg-purple-50 text-purple-700 border-purple-200' %}
+            {% set cat_group = 'other' %}
+        {% elif is_announce %}
+            {% set icon_bg = 'bg-emerald-100 text-emerald-600' %}
+            {% set icon_cls = 'fas fa-bullhorn' %}
+            {% set cat_label = 'Announcement' %}
+            {% set cat_cls = 'bg-emerald-50 text-emerald-700 border-emerald-200' %}
+            {% set cat_group = 'other' %}
+        {% else %}
+            {% set icon_bg = 'bg-blue-100 text-blue-600' %}
+            {% set icon_cls = 'fas fa-bell' %}
+            {% set cat_label = 'Update' %}
+            {% set cat_cls = 'bg-blue-50 text-blue-700 border-blue-200' %}
+            {% set cat_group = 'other' %}
+        {% endif %}
+
+        <div id="notif-card-{{ notification.id }}"
+             data-id="{{ notification.id }}"
+             data-read="{{ 'true' if notification.read else 'false' }}"
+             data-group="{{ cat_group }}"
+             class="notif-card group rounded-2xl border bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm transition-all duration-200 p-4 sm:p-5">
+
+            <div class="flex items-start gap-3.5 sm:gap-4">
+                <!-- Smart Category Icon -->
+                <div class="flex-shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center {{ icon_bg }}">
+                    <i class="{{ icon_cls }} text-base"></i>
+                </div>
+
+                <!-- Content Column -->
+                <div class="flex-1 min-w-0">
+                    <!-- Top Meta Row -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border {{ cat_cls }}">
+                                {{ cat_label }}
+                            </span>
+                            {% if notification.priority in ('high', 'urgent') %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-50 text-red-700 border border-red-200">
+                                {{ notification.priority }}
+                            </span>
+                            {% endif %}
+                            <span class="text-xs text-gray-400 font-medium" title="{{ notification.created_at.strftime('%A, %B %d, %Y at %I:%M %p') }}">
+                                {{ notification.created_at.strftime('%b %d, %Y · %I:%M %p') }}
+                            </span>
+                        </div>
+
+                        <!-- Unread dot + Quick hover actions -->
+                        <div class="flex items-center gap-1.5">
+                            {% if not notification.read %}
+                            <button type="button" onclick="markSingleRead({{ notification.id }})"
+                                title="Mark as read"
+                                class="notif-mark-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-blue-700 bg-white border border-blue-200 hover:bg-blue-600 hover:text-white transition">
+                                <i class="fas fa-check text-[10px]"></i>
+                                <span class="hidden sm:inline">Mark read</span>
+                            </button>
+                            <span class="notif-dot w-2.5 h-2.5 rounded-full bg-blue-600 flex-shrink-0"></span>
+                            {% endif %}
+                            <button type="button" onclick="deleteSingleNotification({{ notification.id }})"
+                                title="Delete notification"
+                                class="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
+                                <i class="fas fa-trash-alt text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Title & Body -->
+                    <h4 class="notif-title text-sm sm:text-[15px] leading-snug {{ 'font-bold text-gray-900' if not notification.read else 'font-semibold text-gray-700' }}">
+                        {{ notification.title }}
+                    </h4>
+                    <p class="text-xs sm:text-sm text-gray-600 mt-1.5 leading-relaxed">
+                        {{ notification.message }}
+                    </p>
+
+                    <!-- Action Row (aligned neatly inside content column) -->
+                    {% if notification.link_url %}
+                    <div class="mt-3 flex items-center gap-3">
+                        <a href="{{ notification.link_url }}"
+                           onclick="markReadSilently({{ notification.id }}, {{ 'true' if notification.read else 'false' }})"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 shadow-xs transition">
+                            <span>View Details</span>
+                            <i class="fas fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Empty state when a filter yields 0 items -->
+    <div id="notif-filter-empty" class="hidden bg-white rounded-2xl shadow-sm border border-gray-200 p-12 text-center">
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-2xl">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <h3 class="text-base font-bold text-gray-800 mb-1">Nothing here</h3>
+        <p class="text-sm text-gray-500">No notifications match this filter right now.</p>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-12 text-center">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-3xl">
+            <i class="fas fa-bell-slash"></i>
+        </div>
+        <h3 class="text-lg font-bold text-gray-800 mb-1">No Notifications Yet</h3>
+        <p class="text-sm text-gray-500">You're all caught up — grades, feedback, and announcements will appear here.</p>
+    </div>
+    {% endif %}
 </div>
 
 <script>
-function markAllRead() {
-  fetch('/notifications/mark-all-read', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': '{{ csrf_token() }}'
+(function () {
+    const CSRF = '{{ csrf_token() }}';
+    let currentFilter = 'all';
+
+    function recalcCounts() {
+        const cards = Array.from(document.querySelectorAll('.notif-card'));
+        const total = cards.length;
+        const unread = cards.filter(c => c.dataset.read === 'false').length;
+
+        const allEl = document.getElementById('tab-count-all');
+        const unreadEl = document.getElementById('tab-count-unread');
+        const badgeEl = document.getElementById('notif-unread-badge');
+        const markAllBtn = document.getElementById('btn-mark-all-read');
+
+        if (allEl) allEl.textContent = total;
+        if (unreadEl) unreadEl.textContent = unread;
+        if (badgeEl) {
+            badgeEl.textContent = `${unread} unread`;
+            badgeEl.className = unread > 0
+                ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-600 text-white'
+                : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-500';
+        }
+        if (markAllBtn) {
+            markAllBtn.disabled = unread === 0;
+            markAllBtn.className = unread > 0
+                ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200'
+                : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed';
+        }
+        applyFilter();
     }
-  }).then(() => location.reload());
-}
+
+    function applyFilter() {
+        const cards = Array.from(document.querySelectorAll('.notif-card'));
+        let visible = 0;
+        cards.forEach(card => {
+            let show = true;
+            if (currentFilter === 'unread') show = card.dataset.read === 'false';
+            else if (currentFilter === 'grades') show = card.dataset.group === 'grades';
+            else if (currentFilter === 'other') show = card.dataset.group === 'other';
+            card.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        const emptyEl = document.getElementById('notif-filter-empty');
+        if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0 || cards.length === 0);
+    }
+
+    function styleCardAsRead(card) {
+        if (!card) return;
+        card.dataset.read = 'true';
+        const title = card.querySelector('.notif-title');
+        if (title) {
+            title.classList.remove('font-bold', 'text-gray-900');
+            title.classList.add('font-semibold', 'text-gray-700');
+        }
+        const dot = card.querySelector('.notif-dot');
+        if (dot) dot.remove();
+        const btn = card.querySelector('.notif-mark-btn');
+        if (btn) btn.remove();
+    }
+
+    window.filterNotifications = function (key) {
+        currentFilter = key;
+        document.querySelectorAll('.notif-tab').forEach(btn => {
+            if (btn.dataset.nfilter === key) {
+                btn.className = 'notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm transition';
+            } else {
+                btn.className = 'notif-tab px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200/70 transition';
+            }
+        });
+        applyFilter();
+    };
+
+    window.markSingleRead = function (id) {
+        fetch(`/notifications/${id}/read`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }
+        }).then(res => {
+            if (res.ok) {
+                styleCardAsRead(document.getElementById(`notif-card-${id}`));
+                recalcCounts();
+            }
+        }).catch(() => {});
+    };
+
+    window.markReadSilently = function (id, alreadyRead) {
+        if (alreadyRead) return;
+        try {
+            fetch(`/notifications/${id}/read`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                keepalive: true
+            });
+        } catch (e) {}
+    };
+
+    window.deleteSingleNotification = function (id) {
+        fetch(`/notifications/${id}/delete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }
+        }).then(res => {
+            if (res.ok) {
+                const card = document.getElementById(`notif-card-${id}`);
+                if (card) {
+                    card.style.opacity = '0';
+                    card.style.transform = 'translateX(12px)';
+                    setTimeout(() => {
+                        card.remove();
+                        recalcCounts();
+                    }, 180);
+                }
+            }
+        }).catch(() => {});
+    };
+
+    window.markAllRead = function () {
+        fetch('/notifications/mark-all-read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }
+        }).then(res => {
+            if (res.ok) {
+                document.querySelectorAll('.notif-card').forEach(styleCardAsRead);
+                recalcCounts();
+            }
+        }).catch(() => {});
+    };
+})();
 </script>
 {% endblock %}
