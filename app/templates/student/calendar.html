@@ -1,49 +1,632 @@
 {% extends "student/base_student.html" %}
 {% block page_title %}Calendar{% endblock %}
-{% block content %}
-<div class="p-6">
-  <h1 class="text-2xl font-bold text-gray-900 mb-6">Assignment Calendar</h1>
 
-  {% if calendar_items %}
-  <div class="space-y-6">
-    {% for day in calendar_items %}
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-      <div class="px-5 py-3 border-b border-gray-200 {{ 'bg-red-50' if day.is_past else 'bg-blue-50' if day.is_today else 'bg-gray-50' }}">
-        <div class="flex items-center justify-between">
-          <h3 class="font-semibold text-gray-900">
-            {{ day.date.strftime('%A, %B %d, %Y') }}
-            {% if day.is_today %}
-            <span class="ml-2 text-xs bg-blue-600 text-white px-2 py-1 rounded-full">Today</span>
-            {% elif day.is_past %}
-            <span class="ml-2 text-xs bg-red-600 text-white px-2 py-1 rounded-full">Past Due</span>
-            {% endif %}
-          </h3>
-          <span class="text-sm text-gray-600">{{ day.assignments|length }} assignment{{ 's' if day.assignments|length != 1 else '' }}</span>
+{% block head %}
+{{ super() }}
+<style>
+    .cal-cell {
+        min-height: 92px;
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    @media (max-width: 640px) {
+        .cal-cell {
+            min-height: 62px;
+        }
+    }
+    .cal-cell.is-selected {
+        background-color: #eff6ff;
+        box-shadow: inset 0 0 0 2px #2563eb;
+    }
+    .cal-pill {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 11px;
+        line-height: 1.35;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-4 sm:p-6">
+    <!-- Top Header + Summary Stats + View Toggle -->
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Study &amp; Assignment Calendar</h1>
+            <p class="text-sm text-gray-500 mt-0.5">Track your assignment deadlines and live classroom sessions at a glance.</p>
         </div>
-      </div>
-      <div class="p-5 space-y-3">
-        {% for assignment in day.assignments %}
-        <div class="flex items-start justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
-          <div class="flex-1">
-            <h4 class="font-medium text-gray-900">{{ assignment.title }}</h4>
-            <p class="text-sm text-gray-600 mt-1">{{ assignment.section.course.title }}</p>
-            <p class="text-xs text-gray-500 mt-1">Due: {{ assignment.due_date.strftime('%I:%M %p') }}</p>
-          </div>
-          <a href="{{ url_for('student.submit_assignment', section_id=assignment.section_id, assignment_id=assignment.id) }}" class="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
-            View
-          </a>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Jump to Next Event Button (shown dynamically when next event is in another month) -->
+            <button type="button" id="btn-jump-next" onclick="jumpToNextEvent()"
+                class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition">
+                <i class="fas fa-arrow-right text-[11px]"></i>
+                <span id="jump-next-label">Next Deadline</span>
+            </button>
+
+            <!-- View Switcher: Month vs List -->
+            <div class="inline-flex rounded-xl bg-gray-100 p-1 border border-gray-200">
+                <button type="button" id="view-btn-month" onclick="setCalendarView('month')"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-blue-700 shadow-sm">
+                    <i class="fas fa-calendar-alt mr-1.5"></i>Month
+                </button>
+                <button type="button" id="view-btn-list" onclick="setCalendarView('list')"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:text-gray-900">
+                    <i class="fas fa-list-ul mr-1.5"></i>Agenda
+                </button>
+            </div>
         </div>
-        {% endfor %}
-      </div>
     </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="bg-white rounded-xl shadow-sm border p-12 text-center">
-    <i class="fas fa-calendar-check text-6xl text-gray-300 mb-4"></i>
-    <h3 class="text-xl font-semibold text-gray-700 mb-2">No Upcoming Deadlines</h3>
-    <p class="text-gray-500">You're all caught up!</p>
-  </div>
-  {% endif %}
+
+    <!-- Filter Chips & Color Legend -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex flex-wrap items-center gap-2" id="calendar-filters">
+            <button type="button" data-filter="all" onclick="setFilter('all')"
+                class="cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm transition">
+                All (<span id="count-all">0</span>)
+            </button>
+            <button type="button" data-filter="pending" onclick="setFilter('pending')"
+                class="cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition">
+                Pending (<span id="count-pending">0</span>)
+            </button>
+            <button type="button" data-filter="assignment" onclick="setFilter('assignment')"
+                class="cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition">
+                Assignments (<span id="count-assignment">0</span>)
+            </button>
+            <button type="button" data-filter="live_session" onclick="setFilter('live_session')"
+                class="cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition">
+                Live Classes (<span id="count-live">0</span>)
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs text-gray-600 font-medium">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>Upcoming</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Submitted</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Overdue</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span>Live Class</span>
+        </div>
+    </div>
+
+    <!-- ===== MONTH GRID VIEW ===== -->
+    <div id="calendar-month-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Interactive Calendar Grid (8 cols) -->
+        <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <!-- Month Controls -->
+            <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between bg-gray-50/70">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="changeMonth(-1)" aria-label="Previous month"
+                        class="w-9 h-9 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition">
+                        <i class="fas fa-chevron-left text-xs"></i>
+                    </button>
+                    <button type="button" onclick="goToToday()"
+                        class="px-3.5 h-9 rounded-xl bg-white border border-gray-200 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-gray-700 text-xs font-bold transition">
+                        Today
+                    </button>
+                    <button type="button" onclick="changeMonth(1)" aria-label="Next month"
+                        class="w-9 h-9 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition">
+                        <i class="fas fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+
+                <h2 id="cal-month-title" class="text-base sm:text-lg font-extrabold text-gray-900 tracking-tight"></h2>
+
+                <span id="cal-month-count" class="text-xs font-semibold text-gray-500 hidden sm:inline"></span>
+            </div>
+
+            <!-- Weekday Headers -->
+            <div class="grid grid-cols-7 border-b border-gray-200 bg-gray-50 text-center">
+                {% for wd in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}
+                <div class="py-2.5 text-[11px] font-bold uppercase tracking-wider text-gray-500">{{ wd }}</div>
+                {% endfor %}
+            </div>
+
+            <!-- Calendar Cells Grid -->
+            <div id="cal-grid" class="grid grid-cols-7 divide-x divide-y divide-gray-100"></div>
+        </div>
+
+        <!-- Selected Day Details Side Panel (4 cols) -->
+        <div class="lg:col-span-4 space-y-5">
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-blue-600" id="selected-day-kicker">Selected Day</p>
+                    <h3 class="text-base font-extrabold text-gray-900 mt-0.5" id="selected-day-title">Today</h3>
+                </div>
+                <div id="selected-day-events" class="p-4 space-y-3"></div>
+            </div>
+
+            <!-- Upcoming Next 4 Deadlines Mini-Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-gray-900">Next Up</h3>
+                    <span class="text-[11px] font-semibold text-gray-400">Click to jump</span>
+                </div>
+                <div id="upcoming-quick-list" class="divide-y divide-gray-100"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== AGENDA / LIST VIEW ===== -->
+    <div id="calendar-list-view" class="hidden space-y-4"></div>
 </div>
+
+<script>
+(function () {
+    const ALL_EVENTS = {{ calendar_events | tojson | safe }};
+    const TODAY_ISO = {{ today_iso | tojson | safe }};
+
+    const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    function parseIsoDate(iso) {
+        const parts = iso.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function toIsoDate(y, m, d) {
+        return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    // State: start on today's month (or first upcoming event month if preferred — user can also jump with 1 click)
+    const todayDate = parseIsoDate(TODAY_ISO);
+    let viewYear = todayDate.getFullYear();
+    let viewMonth = todayDate.getMonth();
+    let selectedIso = TODAY_ISO;
+    let activeFilter = 'all';
+    let currentView = 'month';
+
+    function getFilteredEvents() {
+        return ALL_EVENTS.filter(ev => {
+            if (activeFilter === 'all') return true;
+            if (activeFilter === 'assignment') return ev.type === 'assignment';
+            if (activeFilter === 'live_session') return ev.type === 'live_session';
+            if (activeFilter === 'pending') {
+                return (ev.type === 'assignment' && !ev.submitted) || (ev.type === 'live_session' && (ev.status === 'scheduled' || ev.status === 'live'));
+            }
+            return true;
+        });
+    }
+
+    function eventStyle(ev) {
+        if (ev.type === 'live_session') {
+            return {
+                pill: 'bg-purple-100 text-purple-800 border border-purple-200',
+                dot: 'bg-purple-600',
+                badge: ev.status === 'live' ? 'bg-red-600 text-white' : 'bg-purple-100 text-purple-700',
+                badgeText: ev.status === 'live' ? 'LIVE NOW' : 'Live Class',
+                btn: 'bg-purple-600 hover:bg-purple-700 text-white',
+            };
+        }
+        if (ev.status === 'submitted') {
+            return {
+                pill: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                dot: 'bg-emerald-500',
+                badge: 'bg-emerald-100 text-emerald-700',
+                badgeText: ev.grade !== null && ev.grade !== undefined ? `Submitted · ${ev.grade}%` : 'Submitted ✓',
+                btn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+            };
+        }
+        if (ev.status === 'overdue') {
+            return {
+                pill: 'bg-red-100 text-red-800 border border-red-200',
+                dot: 'bg-red-500',
+                badge: 'bg-red-100 text-red-700',
+                badgeText: 'Past Due',
+                btn: 'bg-red-600 hover:bg-red-700 text-white',
+            };
+        }
+        return {
+            pill: 'bg-blue-100 text-blue-800 border border-blue-200',
+            dot: 'bg-blue-600',
+            badge: 'bg-blue-100 text-blue-700',
+            badgeText: 'Assignment Due',
+            btn: 'bg-blue-600 hover:bg-blue-700 text-white',
+        };
+    }
+
+    function updateFilterCounts() {
+        const pendingCount = ALL_EVENTS.filter(ev =>
+            (ev.type === 'assignment' && !ev.submitted) ||
+            (ev.type === 'live_session' && (ev.status === 'scheduled' || ev.status === 'live'))
+        ).length;
+        const asgCount = ALL_EVENTS.filter(ev => ev.type === 'assignment').length;
+        const liveCount = ALL_EVENTS.filter(ev => ev.type === 'live_session').length;
+
+        document.getElementById('count-all').textContent = ALL_EVENTS.length;
+        document.getElementById('count-pending').textContent = pendingCount;
+        document.getElementById('count-assignment').textContent = asgCount;
+        document.getElementById('count-live').textContent = liveCount;
+    }
+
+    function updateNextJumpButton(filtered) {
+        const btn = document.getElementById('btn-jump-next');
+        const label = document.getElementById('jump-next-label');
+        const nextEv = filtered.find(ev => ev.date >= TODAY_ISO && !ev.submitted) || filtered.find(ev => ev.date >= TODAY_ISO);
+        if (!nextEv) {
+            btn.classList.add('hidden');
+            return;
+        }
+        const d = parseIsoDate(nextEv.date);
+        const sameMonth = d.getFullYear() === viewYear && d.getMonth() === viewMonth;
+        if (sameMonth) {
+            btn.classList.add('hidden');
+        } else {
+            btn.dataset.targetDate = nextEv.date;
+            label.textContent = `Jump to ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getDate()}, ${d.getFullYear()}`;
+            btn.classList.remove('hidden');
+        }
+    }
+
+    function renderMonthGrid(filtered) {
+        const grid = document.getElementById('cal-grid');
+        document.getElementById('cal-month-title').textContent = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+
+        const byDate = {};
+        let monthEventCount = 0;
+        const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
+
+        filtered.forEach(ev => {
+            if (!byDate[ev.date]) byDate[ev.date] = [];
+            byDate[ev.date].push(ev);
+            if (ev.date.startsWith(monthPrefix)) monthEventCount++;
+        });
+
+        document.getElementById('cal-month-count').textContent =
+            `${monthEventCount} event${monthEventCount === 1 ? '' : 's'} this month`;
+
+        const firstDayOfMonth = new Date(viewYear, viewMonth, 1);
+        const startWeekday = firstDayOfMonth.getDay(); // 0=Sun
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+        const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+
+        let html = '';
+        for (let cellIdx = 0; cellIdx < totalCells; cellIdx++) {
+            let cellYear = viewYear;
+            let cellMonth = viewMonth;
+            let dayNum;
+            let outside = false;
+
+            if (cellIdx < startWeekday) {
+                dayNum = prevMonthDays - startWeekday + cellIdx + 1;
+                outside = true;
+                cellMonth = viewMonth - 1;
+                if (cellMonth < 0) { cellMonth = 11; cellYear--; }
+            } else if (cellIdx >= startWeekday + daysInMonth) {
+                dayNum = cellIdx - (startWeekday + daysInMonth) + 1;
+                outside = true;
+                cellMonth = viewMonth + 1;
+                if (cellMonth > 11) { cellMonth = 0; cellYear++; }
+            } else {
+                dayNum = cellIdx - startWeekday + 1;
+            }
+
+            const iso = toIsoDate(cellYear, cellMonth, dayNum);
+            const dayEvents = byDate[iso] || [];
+            const isToday = iso === TODAY_ISO;
+            const isSelected = iso === selectedIso;
+
+            const dayNumberClasses = isToday
+                ? 'w-7 h-7 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm'
+                : outside
+                    ? 'text-xs font-medium text-gray-300'
+                    : 'text-xs font-bold text-gray-700';
+
+            // Desktop pills (max 2) + overflow badge; Mobile colored dots
+            let pillsHtml = '';
+            let dotsHtml = '';
+            dayEvents.slice(0, 2).forEach(ev => {
+                const st = eventStyle(ev);
+                pillsHtml += `<span class="cal-pill ${st.pill}" title="${escapeHtml(ev.title)} (${escapeHtml(ev.time)})">${escapeHtml(ev.title)}</span>`;
+            });
+            if (dayEvents.length > 2) {
+                pillsHtml += `<span class="block text-[10px] font-bold text-gray-500 px-1">+${dayEvents.length - 2} more</span>`;
+            }
+            dayEvents.slice(0, 4).forEach(ev => {
+                const st = eventStyle(ev);
+                dotsHtml += `<span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>`;
+            });
+
+            html += `
+                <button type="button"
+                    onclick="selectCalendarDate('${iso}')"
+                    class="cal-cell text-left p-1.5 sm:p-2 flex flex-col justify-between hover:bg-blue-50/40 focus:outline-none ${outside ? 'bg-gray-50/40' : 'bg-white'} ${isSelected ? 'is-selected' : ''}">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="${dayNumberClasses}">${dayNum}</span>
+                        ${dayEvents.length > 0 ? `<span class="hidden sm:inline text-[10px] font-bold text-gray-400">${dayEvents.length}</span>` : ''}
+                    </div>
+                    <div class="hidden sm:flex flex-col gap-1 mt-1.5 w-full">${pillsHtml}</div>
+                    ${dayEvents.length > 0 ? `<div class="flex sm:hidden flex-wrap gap-1 mt-1">${dotsHtml}</div>` : ''}
+                </button>
+            `;
+        }
+        grid.innerHTML = html;
+    }
+
+    function renderSelectedDayPanel(filtered) {
+        const d = parseIsoDate(selectedIso);
+        const dayEvents = filtered.filter(ev => ev.date === selectedIso);
+        const isToday = selectedIso === TODAY_ISO;
+
+        document.getElementById('selected-day-kicker').textContent = isToday ? 'Today' : 'Selected Day';
+        document.getElementById('selected-day-title').textContent =
+            `${DAY_NAMES[d.getDay()]}, ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+
+        const container = document.getElementById('selected-day-events');
+        if (!dayEvents.length) {
+            container.innerHTML = `
+                <div class="text-center py-8 px-3">
+                    <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center text-lg">
+                        <i class="fas fa-calendar-check"></i>
+                    </div>
+                    <p class="text-sm font-bold text-gray-700">No events on this day</p>
+                    <p class="text-xs text-gray-500 mt-1">Click any highlighted date on the calendar to inspect deadlines or classes.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = dayEvents.map(ev => {
+            const st = eventStyle(ev);
+            return `
+                <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/60 hover:bg-white hover:shadow-sm transition">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.badge}">${st.badgeText}</span>
+                        <span class="text-xs font-semibold text-gray-500"><i class="far fa-clock mr-1"></i>${escapeHtml(ev.time)}</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-gray-900 leading-snug">${escapeHtml(ev.title)}</h4>
+                    <p class="text-xs text-gray-600 mt-1">${escapeHtml(ev.course)}</p>
+                    <div class="mt-3 flex items-center gap-2">
+                        <a href="${ev.url}" class="flex-1 text-center px-3 py-2 rounded-xl text-xs font-bold transition ${st.btn}">
+                            ${escapeHtml(ev.action_label)}
+                        </a>
+                        <button type="button" onclick="downloadIcs('${ev.id}')" title="Add to phone/desktop calendar (.ics)"
+                            class="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-100 text-gray-700 text-xs font-bold transition">
+                            <i class="fas fa-calendar-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderUpcomingQuickList(filtered) {
+        const box = document.getElementById('upcoming-quick-list');
+        const upcoming = filtered.filter(ev => ev.date >= TODAY_ISO).slice(0, 5);
+        if (!upcoming.length) {
+            box.innerHTML = `<div class="p-5 text-center text-xs text-gray-500">No upcoming events matching this filter.</div>`;
+            return;
+        }
+        box.innerHTML = upcoming.map(ev => {
+            const d = parseIsoDate(ev.date);
+            const st = eventStyle(ev);
+            return `
+                <button type="button" onclick="jumpToDate('${ev.date}')"
+                    class="w-full text-left px-4 py-3 hover:bg-blue-50/50 transition flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gray-100 border border-gray-200 flex flex-col items-center justify-center flex-shrink-0">
+                        <span class="text-[10px] font-bold uppercase text-gray-500 leading-none">${MONTH_NAMES[d.getMonth()].slice(0, 3)}</span>
+                        <span class="text-sm font-extrabold text-gray-900 leading-tight">${d.getDate()}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-gray-900 truncate">${escapeHtml(ev.title)}</p>
+                        <p class="text-[11px] text-gray-500 truncate">${escapeHtml(ev.course)} · ${escapeHtml(ev.time)}</p>
+                    </div>
+                    <span class="w-2.5 h-2.5 rounded-full flex-shrink-0 ${st.dot}"></span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    function renderAgendaList(filtered) {
+        const container = document.getElementById('calendar-list-view');
+        if (!filtered.length) {
+            container.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-12 text-center">
+                    <i class="fas fa-calendar-check text-5xl text-gray-300 mb-4"></i>
+                    <h3 class="text-lg font-bold text-gray-700 mb-1">No Matching Events</h3>
+                    <p class="text-sm text-gray-500">You're all caught up!</p>
+                </div>
+            `;
+            return;
+        }
+
+        const groups = {};
+        filtered.forEach(ev => {
+            if (!groups[ev.date]) groups[ev.date] = [];
+            groups[ev.date].push(ev);
+        });
+
+        const sortedDates = Object.keys(groups).sort();
+        container.innerHTML = sortedDates.map(iso => {
+            const d = parseIsoDate(iso);
+            const items = groups[iso];
+            const isToday = iso === TODAY_ISO;
+            const isPast = iso < TODAY_ISO;
+            const headerBg = isToday ? 'bg-blue-50' : isPast ? 'bg-red-50/70' : 'bg-gray-50';
+            const tag = isToday
+                ? '<span class="ml-2 text-[11px] bg-blue-600 text-white px-2.5 py-0.5 rounded-full font-bold">Today</span>'
+                : isPast
+                    ? '<span class="ml-2 text-[11px] bg-red-600 text-white px-2.5 py-0.5 rounded-full font-bold">Past</span>'
+                    : '';
+
+            const rowsHtml = items.map(ev => {
+                const st = eventStyle(ev);
+                return `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-gray-50 rounded-xl hover:bg-gray-100/80 transition">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.badge}">${st.badgeText}</span>
+                                <span class="text-xs text-gray-500 font-medium">${escapeHtml(ev.time)}</span>
+                            </div>
+                            <h4 class="font-bold text-gray-900 text-sm">${escapeHtml(ev.title)}</h4>
+                            <p class="text-xs text-gray-600 mt-0.5">${escapeHtml(ev.course)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button type="button" onclick="downloadIcs('${ev.id}')" title="Add to phone/desktop calendar (.ics)"
+                                class="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold transition">
+                                <i class="fas fa-calendar-plus mr-1"></i>.ics
+                            </button>
+                            <a href="${ev.url}" class="px-4 py-2 rounded-xl text-xs font-bold transition ${st.btn}">
+                                ${escapeHtml(ev.action_label)}
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div class="px-5 py-3 border-b border-gray-200 flex items-center justify-between ${headerBg}">
+                        <h3 class="font-bold text-gray-900 text-sm sm:text-base">
+                            ${DAY_NAMES[d.getDay()]}, ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} ${tag}
+                        </h3>
+                        <span class="text-xs font-semibold text-gray-600">${items.length} item${items.length === 1 ? '' : 's'}</span>
+                    </div>
+                    <div class="p-4 space-y-3">${rowsHtml}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderAll() {
+        const filtered = getFilteredEvents();
+        updateNextJumpButton(filtered);
+        renderMonthGrid(filtered);
+        renderSelectedDayPanel(filtered);
+        renderUpcomingQuickList(filtered);
+        renderAgendaList(filtered);
+    }
+
+    window.changeMonth = function (delta) {
+        viewMonth += delta;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        renderAll();
+    };
+
+    window.goToToday = function () {
+        viewYear = todayDate.getFullYear();
+        viewMonth = todayDate.getMonth();
+        selectedIso = TODAY_ISO;
+        renderAll();
+    };
+
+    window.selectCalendarDate = function (iso) {
+        const d = parseIsoDate(iso);
+        viewYear = d.getFullYear();
+        viewMonth = d.getMonth();
+        selectedIso = iso;
+        renderAll();
+    };
+
+    window.jumpToDate = function (iso) {
+        setCalendarView('month');
+        selectCalendarDate(iso);
+    };
+
+    window.jumpToNextEvent = function () {
+        const btn = document.getElementById('btn-jump-next');
+        if (btn && btn.dataset.targetDate) {
+            jumpToDate(btn.dataset.targetDate);
+        }
+    };
+
+    window.setFilter = function (filterKey) {
+        activeFilter = filterKey;
+        document.querySelectorAll('.cal-filter-btn').forEach(btn => {
+            if (btn.dataset.filter === filterKey) {
+                btn.className = 'cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-sm transition';
+            } else {
+                btn.className = 'cal-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 transition';
+            }
+        });
+        renderAll();
+    };
+
+    window.setCalendarView = function (mode) {
+        currentView = mode;
+        const monthEl = document.getElementById('calendar-month-view');
+        const listEl = document.getElementById('calendar-list-view');
+        const btnM = document.getElementById('view-btn-month');
+        const btnL = document.getElementById('view-btn-list');
+
+        if (mode === 'month') {
+            monthEl.classList.remove('hidden');
+            listEl.classList.add('hidden');
+            btnM.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-blue-700 shadow-sm';
+            btnL.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:text-gray-900';
+        } else {
+            monthEl.classList.add('hidden');
+            listEl.classList.remove('hidden');
+            btnL.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-blue-700 shadow-sm';
+            btnM.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-gray-600 hover:text-gray-900';
+        }
+    };
+
+    window.downloadIcs = function (eventId) {
+        const ev = ALL_EVENTS.find(e => e.id === eventId);
+        if (!ev) return;
+        const dtStart = new Date(ev.iso);
+        const dtEnd = new Date(dtStart.getTime() + (ev.duration_minutes || 60) * 60000);
+        const fmt = (d) =>
+            d.getFullYear() +
+            String(d.getMonth() + 1).padStart(2, '0') +
+            String(d.getDate()).padStart(2, '0') + 'T' +
+            String(d.getHours()).padStart(2, '0') +
+            String(d.getMinutes()).padStart(2, '0') + '00';
+        const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+        const ics = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Pace Academy//Student Calendar//EN',
+            'BEGIN:VEVENT',
+            `UID:${ev.id}@pace-academy.co.za`,
+            `DTSTART:${fmt(dtStart)}`,
+            `DTEND:${fmt(dtEnd)}`,
+            `SUMMARY:${escIcs(ev.title)} (${escIcs(ev.course)})`,
+            `DESCRIPTION:${escIcs(ev.type === 'live_session' ? 'Pace Academy Live Classroom Session' : 'Pace Academy Assignment Deadline')}`,
+            'END:VEVENT',
+            'END:VCALENDAR'
+        ].join('\r\n');
+
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${ev.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.ics`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+
+    // Initialize: if current month has no events, auto-focus the month of the next upcoming event so the grid opens immediately populated!
+    updateFilterCounts();
+    const currentMonthPrefix = TODAY_ISO.slice(0, 7);
+    const hasThisMonth = ALL_EVENTS.some(ev => ev.date.startsWith(currentMonthPrefix));
+    if (!hasThisMonth) {
+        const nextEv = ALL_EVENTS.find(ev => ev.date >= TODAY_ISO) || ALL_EVENTS[ALL_EVENTS.length - 1];
+        if (nextEv) {
+            const nd = parseIsoDate(nextEv.date);
+            viewYear = nd.getFullYear();
+            viewMonth = nd.getMonth();
+            selectedIso = nextEv.date;
+        }
+    }
+    renderAll();
+})();
+</script>
 {% endblock %}

@@ -1648,35 +1648,112 @@ def certificates():
 @login_required
 @student_required
 def calendar():
-    """Calendar view of all deadlines"""
-    from datetime import datetime, timedelta
-    
-    enrolled_course_ids = [e.course_id for e in Enrollment.query.filter_by(student_id=current_user.id).all()]
-    
-    # Get all assignments with due dates
-    assignments = Assignment.query.join(Section).filter(
-        Section.course_id.in_(enrolled_course_ids),
-        Assignment.due_date.isnot(None)
-    ).order_by(Assignment.due_date).all()
-    
-    # Group by date
+    """Interactive calendar view of assignment deadlines and live classroom sessions"""
+    from datetime import datetime
+    from app.models import LiveSession
+    from app.routes.cohorts import filter_live_sessions_for_student
+
+    enrolled_course_ids = [
+        e.course_id for e in Enrollment.query.filter_by(student_id=current_user.id).all()
+        if not getattr(e, 'is_blocked', False)
+    ]
+
+    now = datetime.utcnow()
+    today = now.date()
+    calendar_events = []
     calendar_data = {}
-    today = datetime.utcnow().date()
-    
-    for assignment in assignments:
-        date_key = assignment.due_date.date()
-        if date_key not in calendar_data:
-            calendar_data[date_key] = {
-                'date': date_key,
-                'assignments': [],
-                'is_past': date_key < today,
-                'is_today': date_key == today
-            }
-        calendar_data[date_key]['assignments'].append(assignment)
-    
+
+    if enrolled_course_ids:
+        # 1. Assignments with due dates + submission/grade status
+        assignments = Assignment.query.join(Section).filter(
+            Section.course_id.in_(enrolled_course_ids),
+            Assignment.due_date.isnot(None)
+        ).order_by(Assignment.due_date.asc()).all()
+
+        assignment_ids = [a.id for a in assignments]
+        subs_by_asg = {}
+        if assignment_ids:
+            subs = AssignmentSubmission.query.filter(
+                AssignmentSubmission.student_id == current_user.id,
+                AssignmentSubmission.assignment_id.in_(assignment_ids)
+            ).all()
+            for s in subs:
+                subs_by_asg.setdefault(s.assignment_id, []).append(s)
+
+        for assignment in assignments:
+            date_key = assignment.due_date.date()
+            asg_subs = subs_by_asg.get(assignment.id, [])
+            is_submitted = len(asg_subs) > 0
+            graded_vals = [s.grade for s in asg_subs if s.grade is not None]
+            best_grade = round(max(graded_vals)) if graded_vals else None
+
+            if is_submitted:
+                status = 'submitted'
+            elif assignment.due_date < now:
+                status = 'overdue'
+            else:
+                status = 'upcoming'
+
+            calendar_events.append({
+                'id': f'asg-{assignment.id}',
+                'type': 'assignment',
+                'title': assignment.title,
+                'course': assignment.section.course.title if assignment.section and assignment.section.course else 'Course',
+                'date': date_key.strftime('%Y-%m-%d'),
+                'time': assignment.due_date.strftime('%I:%M %p').lstrip('0'),
+                'iso': assignment.due_date.strftime('%Y-%m-%dT%H:%M:%S'),
+                'duration_minutes': 60,
+                'status': status,
+                'submitted': is_submitted,
+                'grade': best_grade,
+                'url': url_for('student.submit_assignment', section_id=assignment.section_id, assignment_id=assignment.id),
+                'action_label': 'Review Submission' if is_submitted else 'View & Submit',
+            })
+
+            if date_key not in calendar_data:
+                calendar_data[date_key] = {
+                    'date': date_key,
+                    'assignments': [],
+                    'is_past': date_key < today,
+                    'is_today': date_key == today
+                }
+            calendar_data[date_key]['assignments'].append(assignment)
+
+        # 2. Live Virtual Classroom sessions (respecting cohort visibility)
+        sessions = LiveSession.query.filter(
+            LiveSession.course_id.in_(enrolled_course_ids),
+            LiveSession.scheduled_at.isnot(None),
+            LiveSession.status != 'cancelled'
+        ).order_by(LiveSession.scheduled_at.asc()).all()
+        sessions = filter_live_sessions_for_student(sessions, current_user.id)
+
+        for sess in sessions:
+            s_date = sess.scheduled_at.date()
+            calendar_events.append({
+                'id': f'live-{sess.id}',
+                'type': 'live_session',
+                'title': sess.title,
+                'course': sess.course.title if sess.course else 'Virtual Classroom',
+                'date': s_date.strftime('%Y-%m-%d'),
+                'time': sess.scheduled_at.strftime('%I:%M %p').lstrip('0'),
+                'iso': sess.scheduled_at.strftime('%Y-%m-%dT%H:%M:%S'),
+                'duration_minutes': sess.duration_minutes or 60,
+                'status': sess.status or 'scheduled',
+                'submitted': False,
+                'grade': None,
+                'url': url_for('student.join_live_classroom', session_id=sess.id) if sess.status in ('live', 'scheduled') else url_for('student.live_classrooms'),
+                'action_label': 'Join Live Class' if sess.status == 'live' else 'View Classroom',
+            })
+
+    calendar_events.sort(key=lambda ev: ev['iso'])
     calendar_items = sorted(calendar_data.values(), key=lambda x: x['date'])
-    
-    return render_template('student/calendar.html', calendar_items=calendar_items)
+
+    return render_template(
+        'student/calendar.html',
+        calendar_items=calendar_items,
+        calendar_events=calendar_events,
+        today_iso=today.strftime('%Y-%m-%d')
+    )
 
 @student_bp.route('/announcements')
 @login_required

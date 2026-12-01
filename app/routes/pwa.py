@@ -160,6 +160,7 @@ def offline_manifest():
         '/login?source=pwa',
         url_for('student.dashboard'),
         url_for('student.assignments'),
+        url_for('student.calendar'),
         url_for('student.grades'),
         url_for('student.certificates'),
         url_for('student.course_progress'),
