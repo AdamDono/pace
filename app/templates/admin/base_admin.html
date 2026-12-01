@@ -307,5 +307,11 @@
         }
     </script>
     {% include 'components/inactivity_timer.html' %}
+    <!-- PWA Staff Guard: Strictly online-only for Admin accounts -->
+    <script>
+        window.PACE_PWA_CONTEXT = { role: '{{ current_user.role if current_user and current_user.is_authenticated else "admin" }}', userId: null };
+    </script>
+    <script src="{{ url_for('static', filename='js/pace-pwa-install.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/pace-pwa.js') }}" defer></script>
 </body>
 </html>

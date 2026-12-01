@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline — Pace Academy</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#2563eb">
+    <link href="{{ url_for('static', filename='css/tailwind.min.css') }}" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-5">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-gray-100 p-8 text-center">
+        <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-lg">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 010 12.728M5.636 5.636a9 9 0 000 12.728M15.536 8.464a5 5 0 010 7.072M8.464 8.464a5 5 0 000 7.072M3 3l18 18" />
+            </svg>
+        </div>
+
+        <h1 class="text-2xl font-extrabold text-gray-900 mb-2" id="offline-title">You're Currently Offline</h1>
+        <p class="text-sm text-gray-600 leading-relaxed mb-6" id="offline-desc">
+            No internet connection detected. Any lessons, quizzes, or assignments you already saved as a learner are still available below.
+        </p>
+
+        <div id="offline-student-links" class="hidden space-y-2.5 mb-6 text-left">
+            <a href="/student/dashboard"
+               class="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 font-semibold text-sm transition">
+                <span>📚 Open Cached Dashboard</span>
+                <span>→</span>
+            </a>
+            <a href="/student/assignments"
+               class="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-800 font-semibold text-sm transition">
+                <span>📝 View Assignments</span>
+                <span>→</span>
+            </a>
+        </div>
+
+        <div id="offline-queue-note" class="hidden mb-6 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+            ⏳ You have <span id="offline-queue-count">0</span> saved item(s) waiting to sync automatically once data is back.
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+            <button onclick="window.location.reload()"
+                    class="flex-1 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow transition">
+                Try Again
+            </button>
+            <a href="/login?source=pwa"
+               class="flex-1 py-3 px-4 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold text-sm transition">
+                Go to Login
+            </a>
+        </div>
+
+        <p class="mt-6 text-xs text-gray-400">
+            Pace Academy · Offline Learner Mode (Students Only)
+        </p>
+    </div>
+
+    <script>
+        (async function () {
+            try {
+                const role = localStorage.getItem('pace_pwa_role');
+                if (role === 'student') {
+                    document.getElementById('offline-student-links').classList.remove('hidden');
+                } else if (role === 'teacher' || role === 'admin') {
+                    document.getElementById('offline-title').textContent = 'Internet Connection Required';
+                    document.getElementById('offline-desc').textContent =
+                        'Teacher and Admin portals require an active internet connection for live data security. Offline mode is reserved for learner accounts.';
+                }
+
+                // Check if queued offline submissions exist in IndexedDB
+                const req = indexedDB.open('pace_offline_db', 1);
+                req.onsuccess = function () {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains('sync_queue')) return;
+                    const tx = db.transaction('sync_queue', 'readonly');
+                    const countReq = tx.objectStore('sync_queue').count();
+                    countReq.onsuccess = function () {
+                        if (countReq.result > 0) {
+                            document.getElementById('offline-queue-count').textContent = countReq.result;
+                            document.getElementById('offline-queue-note').classList.remove('hidden');
+                        }
+                    };
+                };
+            } catch (e) {}
+
+            window.addEventListener('online', () => window.location.reload());
+        })();
+    </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
-<!-- Client-Side 20-Minute Inactivity Lockout Component -->
-{% if current_user and current_user.is_authenticated %}
+<!-- Client-Side Inactivity Lockout Component (Skipped for Student 30-day PWA / Remember Me sessions) -->
+{% set _is_student_persistent = current_user and current_user.is_authenticated and current_user.role == 'student' and (session.get('pwa_persistent') or request.cookies.get('remember_token')) %}
+{% if current_user and current_user.is_authenticated and not _is_student_persistent %}
 <div id="inactivityModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center z-[99999] p-4 transition-all duration-300">
     <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-gray-100 text-center animate-bounce-short">
         <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-3xl font-bold shadow-sm">

@@ -24,6 +24,12 @@
 
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Pace Academy">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
     <!-- Premium Google Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -408,7 +414,14 @@
             </div>
 
             <!-- Desktop Auth Actions -->
-            <div class="hidden md:flex items-center space-x-6">
+            <div class="hidden md:flex items-center space-x-3">
+                <button type="button" onclick="window.triggerPacePwaInstall()" data-pwa-install-btn
+                    class="inline-flex items-center space-x-2 px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-all duration-200 shadow-sm hover:shadow">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span data-pwa-install-label>Install App</span>
+                </button>
                 <a href="{{ url_for('auth.login') }}" class="inline-flex items-center space-x-2 px-5 py-2.5 rounded-full border border-[#0d2a4a]/40 hover:border-[#0d2a4a] text-[#0d2a4a] font-bold text-sm transition-all duration-200 hover:bg-[#0d2a4a]/5 shadow-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
@@ -441,6 +454,13 @@
             <a href="#enterprise" onclick="toggleMenu()"
                 class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">Enterprise</a>
             <div class="pt-2 flex flex-col gap-3">
+                <button type="button" onclick="toggleMenu(); window.triggerPacePwaInstall();" data-pwa-install-btn
+                    class="inline-flex items-center justify-center gap-2 font-bold text-blue-700 bg-blue-50 border border-blue-200 py-2.5 rounded-xl shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span data-pwa-install-label>Install App</span>
+                </button>
                 <a href="{{ url_for('auth.login') }}" onclick="toggleMenu()"
                     class="text-center font-bold text-white py-2.5 rounded-xl bg-[#0F4476] shadow">Login</a>
             </div>
@@ -3493,6 +3513,7 @@
         })();
     </script>
 
+    <script src="{{ url_for('static', filename='js/pace-pwa-install.js') }}" defer></script>
 </body>
 
 </html>

@@ -5,6 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Student Dashboard{% endblock %} - Pace Academy</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Pace Academy">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -804,8 +812,9 @@
                         </h1>
                     </div>
 
-                    <!-- Right Actions: Accessibility + Notifications + Avatar + Hamburger Badge -->
+                    <!-- Right Actions: Offline Status + Accessibility + Notifications + Avatar + Hamburger Badge -->
                     <div class="flex items-center space-x-3">
+                        <span id="pace-pwa-status-pill" class="hidden"></span>
                         <a href="{{ url_for('student.profile') }}#accessibility-settings"
                            title="Accessibility &amp; Learning Support Settings"
                            aria-label="Accessibility Settings"
@@ -1296,6 +1305,16 @@
         };
     </script>
     {% include 'components/inactivity_timer.html' %}
+    <!-- Pace Academy Student-Only Offline PWA Engine -->
+    <script>
+        window.PACE_PWA_CONTEXT = {
+            role: '{{ current_user.role if current_user and current_user.is_authenticated else "guest" }}',
+            userId: {{ current_user.id if current_user and current_user.is_authenticated else 'null' }},
+            csrfToken: '{{ csrf_token() }}'
+        };
+    </script>
+    <script src="{{ url_for('static', filename='js/pace-pwa-install.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/pace-pwa.js') }}" defer></script>
 </body>
 
 </html>

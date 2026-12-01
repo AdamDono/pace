@@ -290,11 +290,30 @@ def create_app():
             from flask_login import current_user, logout_user
             from datetime import datetime, timezone
 
-            # Skip static assets and public auth endpoints
-            if request.endpoint and (request.endpoint.startswith('static') or request.endpoint in ('auth.login', 'auth.logout', 'auth.forgot_password', 'auth.ping_session', 'health.health_check')):
+            # Skip static assets, PWA endpoints, and public auth endpoints
+            if request.endpoint and (
+                request.endpoint.startswith('static')
+                or request.endpoint in (
+                    'auth.login', 'auth.logout', 'auth.forgot_password',
+                    'auth.ping_session', 'health.health_check',
+                    'pwa.manifest', 'pwa.service_worker', 'pwa.offline_page', 'pwa.sync_status',
+                )
+            ):
                 return
 
             if current_user and current_user.is_authenticated:
+                # Students with Remember Me / installed PWA get a 30-day rolling session
+                # (no 9-hour forced lockout so offline learners can reconnect & auto-sync seamlessly).
+                # Teachers, Admins, and non-persistent shared browsers keep the strict 9-hour timeout.
+                is_student_persistent = (
+                    current_user.role == 'student'
+                    and (session.get('pwa_persistent') or bool(request.cookies.get('remember_token')))
+                )
+                if is_student_persistent:
+                    session.permanent = True
+                    session['last_activity'] = datetime.now(timezone.utc).timestamp()
+                    return
+
                 session.permanent = True
                 now_ts = datetime.now(timezone.utc).timestamp()
                 last_activity = session.get('last_activity')
@@ -426,6 +445,7 @@ def create_app():
     from app.routes.colleague_zero import colleague_zero_bp
     from app.routes.accessibility import accessibility_bp, get_user_accessibility_dict, DEFAULT_A11Y
     from app.routes.cohorts import cohorts_bp
+    from app.routes.pwa import pwa_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
@@ -440,6 +460,7 @@ def create_app():
     app.register_blueprint(colleague_zero_bp)
     app.register_blueprint(accessibility_bp)
     app.register_blueprint(cohorts_bp)
+    app.register_blueprint(pwa_bp)
 
     @app.context_processor
     def inject_user_accessibility():

@@ -376,7 +376,16 @@ def login():
             user.login_count = (user.login_count or 0) + 1
             db.session.commit()
             
-            login_user(user, remember=form.remember.data)
+            is_pwa_login = (
+                request.form.get('is_pwa') == '1'
+                or request.args.get('source') == 'pwa'
+            )
+            if user.role == 'student' and (form.remember.data or is_pwa_login):
+                login_user(user, remember=True)
+                session['pwa_persistent'] = True
+            else:
+                login_user(user, remember=form.remember.data)
+                session.pop('pwa_persistent', None)
             return redirect_based_on_role()
         flash('Invalid email or password', 'danger')
     return render_template('auth/login.html', form=form)
@@ -392,9 +401,10 @@ def logout():
     except Exception:
         pass
     session.pop('last_activity', None)
+    session.pop('pwa_persistent', None)
     session.pop('_user_id', None)
     flash('You have been logged out.', 'info')
-    return redirect(url_for('auth.login'))
+    return redirect(url_for('auth.login', logged_out='1'))
 
 @auth_bp.route('/ping-session', methods=['POST', 'GET'])
 def ping_session():
