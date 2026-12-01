@@ -4,6 +4,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function () {
+            var isPwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+                || window.navigator.standalone === true
+                || (document.referrer && document.referrer.indexOf('android-app://') === 0);
+            if (isPwa) {
+                window.location.replace('/login?source=pwa');
+            }
+        })();
+    </script>
     <title>Pace Academy | Accredited Skills & Digital Education Platform for Africa</title>
     <meta name="description"
         content="Pace Academy connects young Africans, educators, and SETA/QCTO accreditation standards to deliver affordable, job-ready digital qualifications across South Africa and Africa.">

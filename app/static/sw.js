@@ -1,5 +1,5 @@
 /* Pace Academy Service Worker — Student-Only Offline PWA Engine */
-const SW_VERSION = 'pace-pwa-v1';
+const SW_VERSION = 'pace-pwa-v2';
 const STATIC_CACHE = `pace-static-${SW_VERSION}`;
 const STUDENT_PAGE_CACHE = `pace-student-pages-${SW_VERSION}`;
 const STUDENT_MEDIA_CACHE = `pace-student-media-${SW_VERSION}`;
@@ -470,10 +470,19 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 5. All other navigation requests (e.g. landing page while offline)
+    // 5. All other navigation requests (e.g. iOS/desktop PWA opening / while offline)
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request).catch(async () => {
+                const meta = await getMeta();
+                if (meta.offlineEnabled && url.origin === self.location.origin && url.pathname === '/') {
+                    const pageCache = await caches.open(STUDENT_PAGE_CACHE);
+                    const cachedDash =
+                        (await pageCache.match('/student/dashboard')) ||
+                        (await pageCache.match('/login?source=pwa')) ||
+                        (await pageCache.match('/login'));
+                    if (cachedDash) return cachedDash;
+                }
                 const staticCache = await caches.open(STATIC_CACHE);
                 return (
                     (await staticCache.match('/offline')) ||

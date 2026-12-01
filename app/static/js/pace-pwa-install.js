@@ -51,16 +51,36 @@
         localStorage.setItem('pace_pwa_installed', '1');
         updateInstallButtons();
         closeInstallModal();
+        if (window.location.pathname === '/') {
+            window.location.replace('/login?source=pwa');
+        }
     });
+
+    // When Chrome/Brave/Edge reparents the current landing tab into a standalone PWA window,
+    // display-mode flips to standalone immediately — redirect straight to /login!
+    if (window.matchMedia) {
+        const standaloneMql = window.matchMedia('(display-mode: standalone)');
+        const onStandaloneChange = function (ev) {
+            if (ev.matches) {
+                updateInstallButtons();
+                if (window.location.pathname === '/') {
+                    window.location.replace('/login?source=pwa');
+                }
+            }
+        };
+        if (typeof standaloneMql.addEventListener === 'function') {
+            standaloneMql.addEventListener('change', onStandaloneChange);
+        } else if (typeof standaloneMql.addListener === 'function') {
+            standaloneMql.addListener(onStandaloneChange);
+        }
+    }
 
     function updateInstallButtons() {
         const installed = isStandalone();
         document.querySelectorAll('[data-pwa-install-btn]').forEach(function (btn) {
             if (installed) {
                 btn.dataset.installed = 'true';
-                const label = btn.querySelector('[data-pwa-install-label]');
-                if (label) label.textContent = 'App Installed';
-                btn.classList.add('opacity-75', 'cursor-default');
+                btn.classList.add('hidden');
             }
         });
     }
@@ -149,6 +169,9 @@
                 if (choice && choice.outcome === 'accepted') {
                     deferredPrompt = null;
                     updateInstallButtons();
+                    if (window.location.pathname === '/') {
+                        window.location.replace('/login?source=pwa');
+                    }
                 }
                 return;
             } catch (err) {
