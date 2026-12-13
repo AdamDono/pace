@@ -1,5 +1,5 @@
 /* Pace Academy Service Worker — Student-Only Offline PWA Engine */
-const SW_VERSION = 'pace-pwa-v2';
+const SW_VERSION = 'pace-pwa-v3';
 const STATIC_CACHE = `pace-static-${SW_VERSION}`;
 const STUDENT_PAGE_CACHE = `pace-student-pages-${SW_VERSION}`;
 const STUDENT_MEDIA_CACHE = `pace-student-media-${SW_VERSION}`;
@@ -29,6 +29,7 @@ const NEVER_CACHE_PREFIXES = [
     '/student/api/career',
     '/api/execute-code',
     '/api/pwa/sync-status',
+    '/api/pwa/sync-item',
     '/auth/ping-session',
     '/ping-session',
     '/logout',
@@ -177,13 +178,17 @@ async function cacheCoursePack(payload, sourceClient) {
     let cachedAssets = 0;
     let cachedVideos = 0;
 
-    // 1. Cache student pages & section partials (fresh copy while online)
+    // 1. Cache student pages & section partials (fresh copy while online; X-Pace-Offline-Prefetch caches upcoming sections cleanly)
     for (const url of pages) {
         try {
-            const req = new Request(url, { credentials: 'same-origin' });
-            const res = await fetch(req);
-            if (res.ok && !res.redirected) {
-                await pageCache.put(req, res.clone());
+            const fetchReq = new Request(url, {
+                credentials: 'same-origin',
+                headers: { 'X-Pace-Offline-Prefetch': '1' },
+            });
+            const res = await fetch(fetchReq);
+            if (res.ok && !(res.redirected && new URL(res.url).pathname === '/login')) {
+                const cacheKeyReq = new Request(url, { credentials: 'same-origin' });
+                await pageCache.put(cacheKeyReq, res.clone());
                 cachedPages++;
             }
         } catch (e) {}
@@ -441,7 +446,7 @@ self.addEventListener('fetch', (event) => {
                     return res;
                 } catch (err) {
                     if (meta.offlineEnabled) {
-                        // Exact match first
+                        // Exact match first, then pathname+search, then pathname
                         let cached = await pageCache.match(request);
                         if (!cached && url.pathname === '/login') {
                             // Installed PWA launched offline while student has cached dashboard
@@ -449,6 +454,9 @@ self.addEventListener('fetch', (event) => {
                                 (await pageCache.match('/student/dashboard')) ||
                                 (await pageCache.match('/login')) ||
                                 (await pageCache.match('/login?source=pwa'));
+                        }
+                        if (!cached && url.search) {
+                            cached = await pageCache.match(url.pathname + url.search);
                         }
                         if (!cached) {
                             cached = await pageCache.match(url.pathname);
@@ -460,9 +468,13 @@ self.addEventListener('fetch', (event) => {
                         const offlinePage = await staticCache.match('/offline');
                         if (offlinePage) return offlinePage;
                     }
+                    const isHtmx = request.headers.get('HX-Request') === 'true';
                     return new Response(
-                        '<div class="p-6 text-center bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-medium">You are offline and this lesson has not been cached on your device yet. Reconnect once to load it.</div>',
-                        { status: 503, headers: { 'Content-Type': 'text/html' } }
+                        '<div class="p-6 text-center bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-medium">You are offline and this lesson has not been cached on your device yet. Connect briefly to Wi-Fi or data once so Pace Academy can save the full course for offline study.</div>',
+                        {
+                            status: isHtmx ? 200 : 503,
+                            headers: { 'Content-Type': 'text/html', 'X-Pace-Offline-Miss': '1' },
+                        }
                     );
                 }
             })()

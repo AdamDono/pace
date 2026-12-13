@@ -874,7 +874,8 @@
                   hx-target="#main-reader-content"
                   hx-swap="innerHTML">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <button type="submit" name="mark_completed"
+                <input type="hidden" name="mark_completed" value="1"/>
+                <button type="submit" name="mark_completed" value="1"
                         class="w-full sm:w-auto bg-indigo-600 text-white font-bold px-6 py-3.5 rounded-xl shadow-md hover:bg-indigo-700 transition-all flex items-center justify-center space-x-2 text-sm sm:text-base">
                     <span>Mark as Completed &amp; Continue</span>
                     <i class="fas fa-check text-xs"></i>

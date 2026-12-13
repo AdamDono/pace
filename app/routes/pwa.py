@@ -11,9 +11,13 @@ Progressive Web App (PWA) & Student-Only Offline Support Routes.
 
 import os
 import re
-from flask import Blueprint, jsonify, make_response, render_template, send_from_directory, current_app, url_for
+from datetime import datetime
+from uuid import uuid4
+from flask import Blueprint, jsonify, make_response, render_template, request, send_from_directory, current_app, url_for
 from flask_login import current_user, login_required
-from flask_wtf.csrf import generate_csrf
+from flask_wtf.csrf import generate_csrf, validate_csrf
+from werkzeug.utils import secure_filename
+from app import csrf, db
 
 pwa_bp = Blueprint('pwa', __name__)
 
@@ -120,21 +124,255 @@ def offline_page():
 def sync_status():
     """
     2-step zero-data-loss sync handshake.
-    Never redirects so the offline client can cleanly verify authentication and fetch a fresh CSRF token.
+    Never redirects and never caches so the offline client always gets fresh auth state + CSRF token.
     """
     if current_user and current_user.is_authenticated:
         is_student = current_user.role == 'student'
-        return jsonify({
+        payload = {
             'authenticated': True,
             'user_id': current_user.id,
             'role': current_user.role,
             'offline_allowed': is_student,
             'csrf_token': generate_csrf(),
-        })
-    return jsonify({
-        'authenticated': False,
-        'offline_allowed': False,
-    })
+        }
+    else:
+        payload = {
+            'authenticated': False,
+            'offline_allowed': False,
+        }
+    resp = make_response(jsonify(payload))
+    resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
+
+
+@pwa_bp.route('/api/pwa/sync-item', methods=['POST'])
+@csrf.exempt
+def sync_item():
+    """
+    Dedicated idempotent sync endpoint for queued offline learner work
+    (section completions, quizzes, and assignments).
+    Validates CSRF token cryptographically (without brittle Referer failures under Brave/PWA)
+    and never fails due to sequential section locking when multiple items replay offline.
+    """
+    if not (current_user and current_user.is_authenticated):
+        return jsonify({'ok': False, 'auth_required': True, 'error': 'Authentication required.'}), 401
+
+    if current_user.role != 'student':
+        return jsonify({'ok': False, 'error': 'Offline sync is restricted to student accounts.'}), 403
+
+    token = request.headers.get('X-CSRFToken') or request.form.get('csrf_token') or ''
+    try:
+        validate_csrf(token)
+    except Exception:
+        return jsonify({'ok': False, 'csrf_invalid': True, 'error': 'CSRF token expired or invalid.'}), 400
+
+    from app.models import (
+        Enrollment, Section, EnrollmentSection,
+        Quiz, QuizQuestion, QuizAttempt, QuizAnswer,
+        Assignment, AssignmentSubmission
+    )
+
+    kind = (request.form.get('__pace_kind') or '').strip()
+    target_url = (request.form.get('__pace_url') or '').strip()
+
+    def _mark_section_and_course_done(enr, sec):
+        es = EnrollmentSection.query.filter_by(enrollment_id=enr.id, section_id=sec.id).first()
+        if not es:
+            es = EnrollmentSection(
+                enrollment_id=enr.id,
+                section_id=sec.id,
+                completed=True,
+                completed_at=datetime.utcnow()
+            )
+            db.session.add(es)
+        elif not es.completed:
+            es.completed = True
+            es.completed_at = datetime.utcnow()
+        db.session.flush()
+        all_secs = Section.query.filter_by(course_id=sec.course_id).all()
+        all_es = EnrollmentSection.query.filter_by(enrollment_id=enr.id).all()
+        if all_secs and len(all_es) >= len(all_secs) and all(item.completed for item in all_es):
+            enr.completed = True
+            if not enr.completed_at:
+                enr.completed_at = datetime.utcnow()
+
+    # 1. SECTION COMPLETION
+    if kind == 'section_complete' or ('/mark-completed' in target_url) or (
+        '/content' in target_url and kind not in ('quiz', 'assignment')
+    ):
+        sec_id = request.form.get('__pace_section_id', type=int)
+        if not sec_id:
+            m = re.search(r'/section/(\d+)', target_url)
+            sec_id = int(m.group(1)) if m else None
+        if not sec_id:
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Missing section ID.'}), 400
+
+        section = db.session.get(Section, sec_id)
+        if not section:
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Section not found.'}), 404
+
+        enrollment = Enrollment.query.filter_by(student_id=current_user.id, course_id=section.course_id).first()
+        if not enrollment or getattr(enrollment, 'is_blocked', False):
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Not enrolled in course.'}), 403
+
+        _mark_section_and_course_done(enrollment, section)
+        db.session.commit()
+        return jsonify({'ok': True, 'kind': 'section_complete', 'section_id': section.id})
+
+    # 2. QUIZ SUBMISSION
+    if kind == 'quiz' or '/quiz/' in target_url:
+        m = re.search(r'/section/(\d+)/quiz/(\d+)', target_url)
+        sec_id = request.form.get('__pace_section_id', type=int) or (int(m.group(1)) if m else None)
+        quiz_id = request.form.get('__pace_quiz_id', type=int) or (int(m.group(2)) if m else None)
+        if not (sec_id and quiz_id):
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Missing quiz/section ID.'}), 400
+
+        section = db.session.get(Section, sec_id)
+        quiz = db.session.get(Quiz, quiz_id)
+        if not section or not quiz or quiz.section_id != section.id:
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Quiz not found.'}), 404
+
+        enrollment = Enrollment.query.filter_by(student_id=current_user.id, course_id=section.course_id).first()
+        if not enrollment or getattr(enrollment, 'is_blocked', False):
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Not enrolled in course.'}), 403
+
+        questions = QuizQuestion.query.filter_by(quiz_id=quiz.id).all()
+        if not questions:
+            return jsonify({'ok': True, 'kind': 'quiz', 'skipped': 'no_questions'})
+
+        existing_attempts = QuizAttempt.query.filter_by(quiz_id=quiz.id, student_id=current_user.id).count()
+        max_attempts = quiz.max_attempts if quiz.max_attempts else 3
+        if existing_attempts >= max_attempts:
+            _mark_section_and_course_done(enrollment, section)
+            db.session.commit()
+            return jsonify({'ok': True, 'kind': 'quiz', 'skipped': 'max_attempts'})
+
+        score = 0
+        total = len(questions)
+        parsed_answers = []
+        for q in questions:
+            selected_vals = request.form.getlist(f'q{q.id}')
+            user_norm = ','.join(sorted(set(v.strip().lower() for v in selected_vals if v and v.strip())))
+            correct_norm = ','.join(sorted(set(v.strip().lower() for v in (q.correct_answer or '').split(',') if v and v.strip())))
+            if user_norm and user_norm == correct_norm:
+                score += 1
+            parsed_answers.append((q.id, user_norm[:20] if user_norm else '-'))
+
+        raw_time = request.form.get('time_taken', '0')
+        try:
+            time_taken_sec = max(0, int(float(raw_time)))
+        except (ValueError, TypeError):
+            time_taken_sec = 0
+
+        attempt_pct = (score / total) * 100.0
+        attempt = QuizAttempt(
+            quiz_id=quiz.id,
+            student_id=current_user.id,
+            score=attempt_pct,
+            time_taken=time_taken_sec,
+            completed_at=datetime.utcnow()
+        )
+        db.session.add(attempt)
+        db.session.flush()
+
+        for q_id, sel_val in parsed_answers:
+            db.session.add(QuizAnswer(
+                attempt_id=attempt.id,
+                question_id=q_id,
+                selected_answer=sel_val
+            ))
+
+        _mark_section_and_course_done(enrollment, section)
+        db.session.commit()
+        return jsonify({'ok': True, 'kind': 'quiz', 'score': round(attempt_pct, 1), 'section_id': section.id})
+
+    # 3. ASSIGNMENT SUBMISSION
+    if kind == 'assignment' or '/assignment/' in target_url:
+        m = re.search(r'/section/(\d+)/assignment/(\d+)', target_url)
+        sec_id = request.form.get('__pace_section_id', type=int) or (int(m.group(1)) if m else None)
+        asg_id = request.form.get('__pace_assignment_id', type=int) or (int(m.group(2)) if m else None)
+        if not (sec_id and asg_id):
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Missing assignment/section ID.'}), 400
+
+        section = db.session.get(Section, sec_id)
+        assignment = db.session.get(Assignment, asg_id)
+        if not section or not assignment or assignment.section_id != section.id:
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Assignment not found.'}), 404
+
+        enrollment = Enrollment.query.filter_by(student_id=current_user.id, course_id=section.course_id).first()
+        if not enrollment or getattr(enrollment, 'is_blocked', False):
+            return jsonify({'ok': False, 'permanent': True, 'error': 'Not enrolled in course.'}), 403
+
+        existing_subs = AssignmentSubmission.query.filter_by(
+            assignment_id=assignment.id,
+            student_id=current_user.id
+        ).count()
+        max_attempts = getattr(assignment, 'max_attempts', None) or 3
+        if existing_subs >= max_attempts:
+            _mark_section_and_course_done(enrollment, section)
+            db.session.commit()
+            return jsonify({'ok': True, 'kind': 'assignment', 'skipped': 'max_attempts'})
+
+        file_path = None
+        if 'file' in request.files and request.files['file'].filename:
+            f_obj = request.files['file']
+            ext = os.path.splitext(f_obj.filename)[1].lower().lstrip('.')
+            allowed = current_app.config.get('ALLOWED_EXTENSIONS', set())
+            if not allowed or ext in allowed:
+                filename = secure_filename(f"{uuid4().hex}.{ext}" if ext else uuid4().hex)
+                local_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+                f_obj.save(local_path)
+                file_path = filename
+                try:
+                    with open(local_path, 'rb') as cf:
+                        from app.utils.cloudinary_helper import upload_file_to_cloudinary
+                        c_url = upload_file_to_cloudinary(cf, filename=f_obj.filename, folder="pace_assignments")
+                        if c_url:
+                            file_path = c_url
+                except Exception:
+                    pass
+
+        new_attempt_number = existing_subs + 1
+        if assignment.is_coding_assignment:
+            code = (request.form.get('code_submission') or '').strip()
+            if not code and not file_path:
+                return jsonify({'ok': False, 'permanent': True, 'error': 'Empty code submission.'}), 400
+            submission = AssignmentSubmission(
+                assignment_id=assignment.id,
+                student_id=current_user.id,
+                attempt_number=new_attempt_number,
+                submission_text=code if not file_path else 'Code File Upload',
+                file_path=file_path,
+                submission_type='code',
+                code_submission=code if code else None,
+                programming_language=assignment.programming_language
+            )
+        else:
+            sub_text = (request.form.get('submission_text') or '').strip()
+            if not sub_text and not file_path:
+                return jsonify({'ok': False, 'permanent': True, 'error': 'Empty assignment submission.'}), 400
+            submission = AssignmentSubmission(
+                assignment_id=assignment.id,
+                student_id=current_user.id,
+                attempt_number=new_attempt_number,
+                submission_text=sub_text if sub_text else (file_path.split('/')[-1] if file_path else 'File Submission'),
+                file_path=file_path,
+                submission_type='file' if file_path else 'text'
+            )
+
+        db.session.add(submission)
+        _mark_section_and_course_done(enrollment, section)
+        db.session.flush()
+        try:
+            from app.routes.colleague_zero import auto_grade_pace_submission_with_colleague_zero
+            auto_grade_pace_submission_with_colleague_zero(submission, assignment, current_user)
+        except Exception:
+            pass
+        db.session.commit()
+        return jsonify({'ok': True, 'kind': 'assignment', 'grade': submission.grade, 'section_id': section.id})
+
+    return jsonify({'ok': False, 'permanent': True, 'error': 'Unknown offline sync item kind.'}), 400
 
 
 @pwa_bp.route('/api/pwa/offline-manifest', methods=['GET'])
@@ -224,16 +462,8 @@ def offline_manifest():
             for s in module_sections[idx]:
                 rolling_video_section_ids.add(s.id)
 
-        unlocked_so_far = True
-        for i, sec in enumerate(ordered_sections):
-            if i > 0:
-                prev_sec = ordered_sections[i - 1]
-                if not completed_map.get(prev_sec.id, False):
-                    unlocked_so_far = False
-
-            if not unlocked_so_far:
-                continue
-
+        # Cache ALL sections in the enrolled course so learners can complete lessons offline and advance seamlessly!
+        for sec in ordered_sections:
             unlocked_section_count += 1
             pages.append(url_for('student.get_section_content', section_id=sec.id))
 
@@ -290,7 +520,7 @@ def offline_manifest():
         'role': current_user.role,
         'course_count': active_course_count,
         'section_count': unlocked_section_count,
-        'pages': _dedupe(pages, 120),
-        'assets': _dedupe(assets, 150),
+        'pages': _dedupe(pages, 260),
+        'assets': _dedupe(assets, 220),
         'videos': _dedupe(videos, 12),
     })

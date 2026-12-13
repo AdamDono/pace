@@ -310,6 +310,10 @@ def get_section_content(section_id):
             ordered_sections.extend(Section.query.filter_by(module_id=m.id).order_by(Section.order).all())
         ordered_sections.extend(Section.query.filter_by(course_id=course.id, module_id=None).order_by(Section.order).all())
         
+        is_offline_prefetch = (
+            request.method == 'GET' and request.headers.get('X-Pace-Offline-Prefetch') == '1'
+        )
+
         is_locked = False
         unlocked_so_far = True
         for i, sec in enumerate(ordered_sections):
@@ -322,7 +326,7 @@ def get_section_content(section_id):
                 is_locked = True
                 break
 
-        if is_locked:
+        if is_locked and not is_offline_prefetch:
             return '''
             <div class="p-8 text-center bg-white rounded-3xl border border-gray-100 shadow-sm max-w-lg mx-auto my-12">
                 <div class="w-16 h-16 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4">🔒</div>
@@ -333,16 +337,21 @@ def get_section_content(section_id):
                 </div>
             </div>
             ''', 403
-        # Fetch or create EnrollmentSection for tracking
+        # Fetch or create EnrollmentSection for tracking (skip noisy DB writes during background SW prefetch)
         enrollment_section = EnrollmentSection.query.filter_by(enrollment_id=enrollment.id, section_id=section_id).first()
-        if not enrollment_section:
-            enrollment_section = EnrollmentSection(enrollment_id=enrollment.id, section_id=section_id)
-            db.session.add(enrollment_section)
+        if is_offline_prefetch:
+            if not enrollment_section:
+                from types import SimpleNamespace
+                enrollment_section = SimpleNamespace(completed=False)
+        else:
+            if not enrollment_section:
+                enrollment_section = EnrollmentSection(enrollment_id=enrollment.id, section_id=section_id)
+                db.session.add(enrollment_section)
 
-        # Update tracking
-        enrollment_section.view_count = (enrollment_section.view_count or 0) + 1
-        enrollment_section.last_accessed = datetime.utcnow()
-        db.session.commit()
+            # Update tracking
+            enrollment_section.view_count = (enrollment_section.view_count or 0) + 1
+            enrollment_section.last_accessed = datetime.utcnow()
+            db.session.commit()
 
         # Handle marking as complete with instant auto-progression to next section
         if request.method == 'POST' and ('mark_completed' in request.form or (request.json and request.json.get('mark_completed'))):
