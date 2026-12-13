@@ -72,10 +72,10 @@ TOTAL ESTIMATED MONTHLY OPERATING EXPENSE: ~R75,000 / month
 ---
 
 ### 9. REVENUE STREAMS
-• B2C High School Booster Subscription: R99 / month (or R250 / term) for unlimited AI tutoring, report card tracking, and adaptive study timetables.
-• B2C Professional Skills Subscription: R199 – R299 / month for self-paced access to accredited tech and business courses with digital certificates.
-• B2B Corporate Employee Training Packages: R1,500 – R3,500 per employee cohort for tailored corporate upskilling programs with progress analytics and B-BBEE compliance reporting.
-• Skills Development Program & NGO Licensing: Subsidized, high-volume seat licensing (R150 – R300 per learner / month) funded through corporate social investment (CSI) and SETA discretionary grants.
-• Institutional School Licensing: R15 – R25 per student / month for high schools tracking student marks and diagnostic alerts.
+• B2C High School Subscriptions: Matric Core at R49 / month (or R449 / year, R149 / term) and Varsity & Skills Pro at R79 / month (or R699 / year, R229 / term) for unlimited AI tutoring, report card APS tracking, adaptive study timetables, and career launch support.
+• B2C Digital Skills & Accredited Qualifications: Single Course Pass from R99 once-off, All-Access Skills Pass at R89 / month, and QCTO/SETA Accredited Qualification Pass at R799 once-off (or 3 × R299 / month) with assessor moderation and verifiable QR digital certificates.
+• B2B Corporate & SME Workforce Upskilling: Accessible cohort retainers starting at R1,299 / month (SME Starter, up to 15 staff), R2,799 / month (Growth, up to 50 staff), and from R5,499 / month (Enterprise, 50+ staff) with custom SOP modules, progress analytics, and 1-click B-BBEE Skills Scorecard PDFs.
+• Skills Development Provider (SDP) & Learnership Portal: Predictable flat cohort tiers starting at R1,250 / month (Starter, up to 35 learners), R2,499 / month (Growth, up to 100 learners), and R4,999 / month (Scale, up to 300 learners; ~R17–R35/learner/month), plus an upfront annual SETA Tranche option (2 months free).
+• Institutional School Licensing: R15 – R25 per student / month for high schools and TVETs tracking student marks and diagnostic alerts.
 
-Projected Year 1 Revenue: ~R5.8M ARR across combined B2C subscriptions and B2B corporate/skills contracts.
+Projected Year 1 Revenue: ~R4.2M – R5.8M ARR driven by high-velocity SDP & SME cohort adoption alongside accessible B2C subscriptions.

@@ -588,7 +588,7 @@
         window.resetCatalogFilters = resetCatalogFilters;
         function openEnterpriseModal() {
             if (typeof window.openPlanModal === 'function') {
-                window.openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R5,000 / month');
+                window.openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,299 / month');
             } else {
                 const modal = document.getElementById('planModal') || document.getElementById('enterpriseModal');
                 if (modal) modal.classList.remove('hidden');
@@ -1645,16 +1645,16 @@
             ============================================= -->
             <div id="lp-pricing-school" style="transition:all 0.3s ease;">
 
-                <!-- Billing Toggle -->
+                <!-- Billing Toggle (Defaults to Monthly so learners see R49/mo first) -->
                 <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:48px;">
-                    <span id="lp-school-monthly-label" style="font-size:13px;font-weight:600;color:#64748b;">Monthly</span>
+                    <span id="lp-school-monthly-label" style="font-size:13px;font-weight:700;color:#2563eb;">Monthly</span>
                     <button type="button" id="lp-school-toggle-btn" onclick="lpToggleSchoolBilling()" aria-label="Toggle billing period"
                         style="position:relative;width:52px;height:28px;background:linear-gradient(135deg,#1d4ed8,#2563eb);border:none;border-radius:100px;cursor:pointer;padding:0;flex-shrink:0;">
-                        <span id="lp-school-toggle-thumb" style="position:absolute;top:3px;left:27px;width:22px;height:22px;background:#fff;border-radius:50%;transition:left 0.2s ease;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></span>
+                        <span id="lp-school-toggle-thumb" style="position:absolute;top:3px;left:3px;width:22px;height:22px;background:#fff;border-radius:50%;transition:left 0.2s ease;box-shadow:0 2px 6px rgba(0,0,0,0.3);"></span>
                     </button>
                     <div style="display:flex;align-items:center;gap:8px;">
-                        <span id="lp-school-annual-label" style="font-size:13px;font-weight:700;color:#2563eb;">Annual Pass</span>
-                        <span style="background:#dcfce7;border:1px solid #bbf7d0;color:#16a34a;font-size:10px;font-weight:800;padding:3px 10px;border-radius:100px;letter-spacing:0.1em;text-transform:uppercase;">Save 30%</span>
+                        <span id="lp-school-annual-label" style="font-size:13px;font-weight:600;color:#64748b;">Annual Pass</span>
+                        <span style="background:#dcfce7;border:1px solid #bbf7d0;color:#16a34a;font-size:10px;font-weight:800;padding:3px 10px;border-radius:100px;letter-spacing:0.1em;text-transform:uppercase;">Save 25%</span>
                     </div>
                 </div>
 
@@ -1681,7 +1681,7 @@
                                     <span style="width:18px;height:18px;background:#dcfce7;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;">
                                         <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                                     </span>
-                                    <span>Access to 2 School Subjects (English &amp; Home Language)</span>
+                                    <span>Access to 2 School Subjects (English &amp; Life Orientation)</span>
                                 </li>
                                 <li style="display:flex;align-items:flex-start;gap:12px;font-size:13px;color:#475569;">
                                     <span style="width:18px;height:18px;background:#dcfce7;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;">
@@ -1725,10 +1725,10 @@
 
                             <div style="margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #eff6ff;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span id="lp-school-core-price" style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R699</span>
-                                    <span id="lp-school-core-cadence" style="color:#2563eb;font-size:14px;font-weight:600;">/ year</span>
+                                    <span id="lp-school-core-price" style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R49</span>
+                                    <span id="lp-school-core-cadence" style="color:#2563eb;font-size:14px;font-weight:600;">/ month</span>
                                 </div>
-                                <p id="lp-school-core-subtext" style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Save 35% vs monthly · Only R58.25/mo billed annually</p>
+                                <p id="lp-school-core-subtext" style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Billed monthly · Cancel anytime (or R449/year)</p>
                             </div>
 
                             <p style="color:#2563eb;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 0 14px 0;">Everything in Free, plus:</p>
@@ -1787,10 +1787,10 @@
 
                             <div style="margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #f1f5f9;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span id="lp-school-pro-price" style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R999</span>
-                                    <span id="lp-school-pro-cadence" style="color:#2563eb;font-size:14px;font-weight:600;">/ year</span>
+                                    <span id="lp-school-pro-price" style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R79</span>
+                                    <span id="lp-school-pro-cadence" style="color:#2563eb;font-size:14px;font-weight:600;">/ month</span>
                                 </div>
-                                <p id="lp-school-pro-subtext" style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Save 31% vs monthly · Only R83.25/mo billed annually</p>
+                                <p id="lp-school-pro-subtext" style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Billed monthly · Cancel anytime (or R699/year)</p>
                             </div>
 
                             <p style="color:#2563eb;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 0 14px 0;">Everything in Matric Core, plus:</p>
@@ -1843,7 +1843,7 @@
 
                             <div style="margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #f1f5f9;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span style="font-size:40px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R150</span>
+                                    <span style="font-size:40px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R99</span>
                                 </div>
                                 <p style="color:#94a3b8;font-size:11px;margin:6px 0 0 0;">Once-off payment · Lifetime access</p>
                             </div>
@@ -1897,7 +1897,7 @@
 
                             <div style="margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #eff6ff;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R199</span>
+                                    <span style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R89</span>
                                     <span style="color:#2563eb;font-size:14px;font-weight:600;">/ month</span>
                                 </div>
                                 <p style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Flexible monthly billing · Cancel anytime</p>
@@ -1932,7 +1932,7 @@
                             </ul>
                         </div>
                         <div style="margin-top:32px;">
-                            <button type="button" onclick="openPlanModal('skills_all_access', 'All-Access Digital Skills Pass', 'skills', 'R199 / month')"
+                            <button type="button" onclick="openPlanModal('skills_all_access', 'All-Access Digital Skills Pass', 'skills', 'R89 / month')"
                                style="display:block;width:100%;text-align:center;padding:14px 20px;border-radius:12px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border:none;cursor:pointer;transition:all 0.2s ease;box-shadow:0 6px 24px rgba(37,99,235,0.35);"
                                onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 10px 32px rgba(37,99,235,0.45)';"
                                onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 6px 24px rgba(37,99,235,0.35)';">
@@ -1953,10 +1953,10 @@
 
                             <div style="margin-bottom:28px;padding-bottom:28px;border-bottom:1px solid #f1f5f9;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R1,500</span>
+                                    <span style="font-size:52px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">R799</span>
                                     <span style="color:#2563eb;font-size:14px;font-weight:600;">/ once-off</span>
                                 </div>
-                                <p style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Per accredited course · Includes assessment &amp; moderation</p>
+                                <p style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Or 3 × R299/month · Includes assessment &amp; moderation</p>
                             </div>
 
                             <p style="color:#2563eb;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 0 14px 0;">Everything in All-Access, plus:</p>
@@ -1988,11 +1988,11 @@
                             </ul>
                         </div>
                         <div style="margin-top:32px;">
-                            <button type="button" onclick="openPlanModal('accredited_course', 'Accredited Qualification Pass (QCTO/SETA)', 'skills', 'R1,500 once-off')"
+                            <button type="button" onclick="openPlanModal('accredited_course', 'Accredited Qualification Pass (QCTO/SETA)', 'skills', 'R799 once-off (or 3 × R299/mo)')"
                                style="display:block;width:100%;text-align:center;padding:14px 20px;border-radius:12px;font-weight:800;font-size:14px;background:#0d2a4a;color:#fff;border:none;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 16px rgba(13,42,74,0.2);"
                                onmouseover="this.style.background='#071826';this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 24px rgba(13,42,74,0.3)';"
                                onmouseout="this.style.background='#0d2a4a';this.style.transform='translateY(0)';this.style.boxShadow='0 4px 16px rgba(13,42,74,0.2)';">
-                                Enroll in Accredited Course — R1,500
+                                Enroll in Accredited Course — R799
                             </button>
                         </div>
                     </div>
@@ -2018,10 +2018,12 @@
 
                             <div style="margin-bottom:28px;padding-bottom:24px;border-bottom:1px solid #f1f5f9;">
                                 <div style="display:flex;align-items:baseline;gap:6px;">
-                                    <span style="font-size:42px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R5,000</span>
+                                    <span style="font-size:42px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R1,299</span>
                                     <span style="color:#64748b;font-size:14px;font-weight:600;">/ month</span>
                                 </div>
-                                <p style="color:#047857;font-size:11px;font-weight:700;margin:6px 0 0 0;">Retainer package · B-BBEE Skills Development Scorecard compliant</p>
+                                <p style="color:#047857;font-size:11.5px;font-weight:700;margin:8px 0 0 0;line-height:1.5;">
+                                    SME Starter (up to 15 staff): R1,299/mo · Growth (up to 50): R2,799/mo · Enterprise (50+): From R5,499/mo
+                                </p>
                             </div>
 
                             <p style="color:#0f172a;font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 14px 0;">What's Included:</p>
@@ -2077,7 +2079,7 @@
                             </ul>
                         </div>
                         <div style="margin-top:36px;">
-                            <button type="button" onclick="openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R5,000 / month')"
+                            <button type="button" onclick="openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,299 / month')"
                                style="display:block;width:100%;text-align:center;padding:14px 20px;border-radius:12px;font-weight:800;font-size:14px;background:#0d2a4a;color:#fff;border:none;cursor:pointer;transition:all 0.2s ease;box-shadow:0 4px 16px rgba(13,42,74,0.2);"
                                onmouseover="this.style.background='#071826';this.style.transform='translateY(-2px)';"
                                onmouseout="this.style.background='#0d2a4a';this.style.transform='translateY(0)';">
@@ -2097,11 +2099,14 @@
                             <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0 0 24px 0;">Complete digital delivery LMS for accredited skills providers, TVETs and funded learnership cohorts.</p>
 
                             <div style="margin-bottom:28px;padding-bottom:24px;border-bottom:1px solid #f1f5f9;">
-                                <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;">
-                                    <span style="font-size:38px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R150 – R250</span>
-                                    <span style="color:#2563eb;font-size:14px;font-weight:600;">/ learner / month</span>
+                                <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-size:42px;font-weight:900;color:#0f172a;letter-spacing:-0.04em;line-height:1;">From R1,250</span>
+                                    <span style="color:#2563eb;font-size:14px;font-weight:600;">/ month</span>
+                                    <span style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;">~R17 – R35 / learner</span>
                                 </div>
-                                <p style="color:#2563eb;font-size:11px;font-weight:700;margin:6px 0 0 0;">Volume-based per active enrolled learner · Full LMS &amp; audit compliance engine</p>
+                                <p style="color:#2563eb;font-size:11.5px;font-weight:700;margin:8px 0 0 0;line-height:1.5;">
+                                    Starter (up to 35 learners): R1,250/mo · Growth (up to 100): R2,499/mo · Scale (up to 300): R4,999/mo · Annual SETA Tranche option (2 months free)
+                                </p>
                             </div>
 
                             <p style="color:#0f172a;font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 14px 0;">What's Included:</p>
@@ -2163,11 +2168,11 @@
                             </ul>
                         </div>
                         <div style="margin-top:36px;">
-                            <button type="button" onclick="openPlanModal('sdp_platform', 'Skills Development Portal (SDP)', 'enterprise', 'From R150 – R250 / learner / month')"
+                            <button type="button" onclick="openPlanModal('sdp_platform', 'Skills Development Portal (SDP)', 'enterprise', 'From R1,250 / month (~R17–R35/learner)')"
                                style="display:block;width:100%;text-align:center;padding:14px 20px;border-radius:12px;font-weight:800;font-size:14px;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;border:none;cursor:pointer;transition:all 0.2s ease;box-shadow:0 6px 24px rgba(37,99,235,0.35);"
                                onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 10px 32px rgba(37,99,235,0.45)';"
                                onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 6px 24px rgba(37,99,235,0.35)';">
-                                Set Up SDP Platform (From R150/learner)
+                                Set Up SDP Platform (From R1,250/mo)
                             </button>
                         </div>
                     </div>
@@ -2238,7 +2243,7 @@
         }
         window.lpSwitchPricingTab = lpSwitchPricingTab;
 
-        let lpIsSchoolAnnual = true;
+        let lpIsSchoolAnnual = false;
         function lpToggleSchoolBilling() {
             lpIsSchoolAnnual = !lpIsSchoolAnnual;
             const thumb = document.getElementById('lp-school-toggle-thumb');
@@ -2254,23 +2259,27 @@
             if (lpIsSchoolAnnual) {
                 thumb.style.left = '27px';
                 annualLabel.style.color = '#2563eb';
+                annualLabel.style.fontWeight = '700';
                 monthlyLabel.style.color = '#64748b';
-                corePrice.textContent = 'R699';
+                monthlyLabel.style.fontWeight = '600';
+                corePrice.textContent = 'R449';
                 coreCadence.textContent = '/ year';
-                coreSubtext.textContent = 'Save 35% vs monthly · Only R58.25/mo billed annually';
-                proPrice.textContent = 'R999';
+                coreSubtext.textContent = 'Save 24% vs monthly · Only R37.42/mo billed annually';
+                proPrice.textContent = 'R699';
                 proCadence.textContent = '/ year';
-                proSubtext.textContent = 'Save 31% vs monthly · Only R83.25/mo billed annually';
+                proSubtext.textContent = 'Save 26% vs monthly · Only R58.25/mo billed annually';
             } else {
                 thumb.style.left = '3px';
                 monthlyLabel.style.color = '#2563eb';
+                monthlyLabel.style.fontWeight = '700';
                 annualLabel.style.color = '#64748b';
-                corePrice.textContent = 'R89';
+                annualLabel.style.fontWeight = '600';
+                corePrice.textContent = 'R49';
                 coreCadence.textContent = '/ month';
-                coreSubtext.textContent = 'Billed monthly · Cancel anytime';
-                proPrice.textContent = 'R120';
+                coreSubtext.textContent = 'Billed monthly · Cancel anytime (or R449/year)';
+                proPrice.textContent = 'R79';
                 proCadence.textContent = '/ month';
-                proSubtext.textContent = 'Billed monthly · Cancel anytime';
+                proSubtext.textContent = 'Billed monthly · Cancel anytime (or R699/year)';
             }
         }
         window.lpToggleSchoolBilling = lpToggleSchoolBilling;
@@ -2288,9 +2297,9 @@
             let priceText = defaultPrice;
             if (!priceText && planCategory === 'school') {
                 if (planId === 'matric_core') {
-                    priceText = lpIsSchoolAnnual ? 'Annual Pass — R699 / year' : 'Monthly — R89 / month';
+                    priceText = lpIsSchoolAnnual ? 'Annual Pass — R449 / year' : 'Monthly — R49 / month';
                 } else if (planId === 'varsity_pro') {
-                    priceText = lpIsSchoolAnnual ? 'Annual Pass — R999 / year' : 'Monthly — R120 / month';
+                    priceText = lpIsSchoolAnnual ? 'Annual Pass — R699 / year' : 'Monthly — R79 / month';
                 }
             }
             document.getElementById('planModal_billing_cycle').value = priceText;
@@ -2350,7 +2359,7 @@
 
         // Backward compatibility for enterprise buttons
         function openEnterpriseModal() {
-            openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,500 / cohort');
+            openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,299 / month');
         }
         window.openEnterpriseModal = openEnterpriseModal;
 
@@ -2395,7 +2404,15 @@
 
                     const billingSelect = document.getElementById('planModal_school_billing');
                     if (billingSelect && !billingSelect.disabled) {
-                        formData.set('billing_cycle', billingSelect.options[billingSelect.selectedIndex].text);
+                        const pId = formData.get('plan_id');
+                        const choice = billingSelect.value;
+                        if (choice === 'annual') {
+                            formData.set('billing_cycle', pId === 'varsity_pro' ? 'Annual Pass — R699 / year' : 'Annual Pass — R449 / year');
+                        } else if (choice === 'term') {
+                            formData.set('billing_cycle', pId === 'varsity_pro' ? 'Term Pass — R229 / term' : 'Term Pass — R149 / term');
+                        } else {
+                            formData.set('billing_cycle', pId === 'varsity_pro' ? 'Monthly — R79 / month' : 'Monthly — R49 / month');
+                        }
                     }
 
                     fetch('/apply-plan', {
@@ -2447,16 +2464,16 @@
                     openPlanModal('varsity_pro', 'Varsity & Skills Pro', 'school');
                 } else if (planParam === 'skills_all_access') {
                     lpSwitchPricingTab('skills');
-                    openPlanModal('skills_all_access', 'All-Access Digital Skills Pass', 'skills', 'R199 / month');
+                    openPlanModal('skills_all_access', 'All-Access Digital Skills Pass', 'skills', 'R89 / month');
                 } else if (planParam === 'accredited_course') {
                     lpSwitchPricingTab('skills');
-                    openPlanModal('accredited_course', 'Accredited Qualification Pass (QCTO/SETA)', 'skills', 'R1,500 once-off');
+                    openPlanModal('accredited_course', 'Accredited Qualification Pass (QCTO/SETA)', 'skills', 'R799 once-off (or 3 × R299/mo)');
                 } else if (planParam === 'corporate' || planParam === 'corporate_workforce') {
                     lpSwitchPricingTab('corporate');
-                    openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,500 / cohort');
+                    openPlanModal('corporate_workforce', 'Corporate Employee Training', 'enterprise', 'From R1,299 / month');
                 } else if (planParam === 'sdp' || planParam === 'sdp_platform') {
                     lpSwitchPricingTab('corporate');
-                    openPlanModal('sdp_platform', 'Skills Development Portal (SDP)', 'enterprise', 'R500 / learner / month');
+                    openPlanModal('sdp_platform', 'Skills Development Portal (SDP)', 'enterprise', 'From R1,250 / month (~R17–R35/learner)');
                 }
             }
         });
@@ -2788,7 +2805,7 @@
                             Matric Core
                         </h3>
                         <span id="planModal_price_badge" class="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
-                            Annual Pass — R699 / year
+                            Monthly — R49 / month
                         </span>
                     </div>
                     <p class="text-[11px] text-gray-500 mt-0.5">Enter your details below to activate your enrollment. No credit card required upfront.</p>
@@ -2859,8 +2876,8 @@
                             </label>
                             <select id="planModal_school_billing"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs sm:text-sm font-medium bg-white">
-                                <option value="annual">Annual Pass (Best Value — Save ~35%)</option>
                                 <option value="monthly">Monthly Subscription (Cancel Anytime)</option>
+                                <option value="annual">Annual Pass (Best Value — Save ~25%)</option>
                                 <option value="term">Term Pass (Paid per School Term)</option>
                             </select>
                         </div>
@@ -2957,10 +2974,11 @@
                                 </label>
                                 <select name="estimated_learners"
                                         class="w-full px-3 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-xs sm:text-sm font-medium bg-white">
-                                    <option value="20">1 – 20 learners</option>
-                                    <option value="100">21 – 100 learners</option>
-                                    <option value="500">101 – 500 learners</option>
-                                    <option value="1000">500+ learners</option>
+                                    <option value="15">1 – 15 staff / learners (SME Starter — R1,299/mo)</option>
+                                    <option value="35">16 – 35 learners (SDP Starter — R1,250/mo)</option>
+                                    <option value="100">36 – 100 learners (Growth Cohort — R2,499–R2,799/mo)</option>
+                                    <option value="300">101 – 300 learners (Scale Cohort — R4,999/mo)</option>
+                                    <option value="500">300+ learners (Enterprise / SETA Tranche)</option>
                                 </select>
                             </div>
                         </div>

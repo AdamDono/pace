@@ -723,9 +723,9 @@ def guest_bookworm_chat():
                 "You are Bookworm, the warm, encouraging 24/7 Socratic AI Tutor on Pace Academy's homepage in South Africa. "
                 "Keep your response concise (2 to 3 short sentences max, under 55 words) so it is quick to read and speak aloud. "
                 "About Pace Academy: "
-                "1) High School (Grades 10-12): Free Starter (R0, 2 subjects: English & Home Language), Matric Core (R699/year or R89/month for all 5 CAPS subjects, 3D models, report card APS scanner & unlimited Bookworm AI), and Varsity & Skills Pro (R999/year adding an accredited digital course & university application guidance). "
-                "2) Digital Skills & Careers: Single Course Pass (from R150), All-Access Skills Pass (R199/month), and SETA/QCTO Accredited Course Pass (R1,500 once-off). "
-                "3) Corporates & Skills Dev: Corporate Upskilling (R5,000/month) and SDP Portal (R500/learner/month). "
+                "1) High School (Grades 10-12): Free Starter (R0, 2 subjects: English & Life Orientation), Matric Core (R49/month or R449/year for all 5 CAPS subjects, 3D models, report card APS scanner & unlimited Bookworm AI), and Varsity & Skills Pro (R79/month or R699/year adding an accredited digital course & university application guidance). "
+                "2) Digital Skills & Careers: Single Course Pass (from R99 once-off), All-Access Skills Pass (R89/month), and SETA/QCTO Accredited Qualification Pass (R799 once-off or 3 x R299/month). "
+                "3) Corporates & Skills Dev: Corporate & SME Upskilling (from R1,299/month for up to 15 staff; R2,799/month up to 50 staff; Enterprise from R5,499/month) and SDP Learnership Portal (from R1,250/month up to 35 learners; R2,499/month up to 100 learners; R4,999/month up to 300 learners, plus annual SETA Tranche option with 2 months free). "
                 "If the visitor asks a school/coding/study question, guide them Socratically with a helpful hint and one follow-up question. "
                 + (
                     " Since this is their 5th and final free guest question, finish by warmly inviting them to choose a course and submit the form, or log in to keep learning with you!"
@@ -761,13 +761,13 @@ def guest_bookworm_chat():
         q_lower = user_message.lower()
         if any(w in q_lower for w in ['price', 'cost', 'plan', 'how much', 'pay', 'matric']):
             reply_text = (
-                "Our Free Starter gives you English and Home Language for R0! "
-                "To unlock all 5 CAPS subjects, interactive 3D models, and 24/7 Bookworm coaching, Matric Core is just R699 per year (or Varsity & Skills Pro at R999/year)."
+                "Our Free Starter gives you English and Life Orientation for R0! "
+                "To unlock all 5 CAPS subjects, interactive 3D models, and 24/7 Bookworm coaching, Matric Core is just R49/month (or R449/year), and Varsity & Skills Pro is R79/month (or R699/year)."
             )
         elif any(w in q_lower for w in ['course', 'skill', 'code', 'coding', 'accredit', 'seta', 'certificate']):
             reply_text = (
                 "We offer practical digital skills like Web Development, End User Computing, and Business Practice, with verifiable QR certificates! "
-                "You can start a single course from R150, get the R199/month All-Access Pass, or enroll in a full SETA-accredited qualification."
+                "You can start a single course from R99, get the R89/month All-Access Pass, or enroll in a SETA/QCTO accredited qualification for R799 once-off (or 3 x R299/mo)."
             )
         elif any(w in q_lower for w in ['aps', 'university', 'report', 'wits', 'uj', 'up']):
             reply_text = (
