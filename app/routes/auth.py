@@ -47,10 +47,10 @@ def pricing():
     plan = request.args.get('plan')
     tab = request.args.get('tab')
     if plan:
-        return redirect(url_for('auth.landing', plan=plan, _anchor='pricing'))
+        return redirect(url_for('auth.home', plan=plan, _anchor='pricing'))
     if tab:
-        return redirect(url_for('auth.landing', tab=tab, _anchor='pricing'))
-    return redirect(url_for('auth.landing', _anchor='pricing'))
+        return redirect(url_for('auth.home', tab=tab, _anchor='pricing'))
+    return redirect(url_for('auth.home', _anchor='pricing'))
 
 @auth_bp.route('/courses/<identifier>')
 @auth_bp.route('/course/<identifier>')
@@ -339,7 +339,7 @@ def login():
     # If student or lead clicked a pricing plan link (?plan=matric_core etc.), route directly to pricing modal
     plan = request.args.get('plan')
     if plan and request.method == 'GET':
-        return redirect(url_for('auth.landing', plan=plan, _anchor='pricing'))
+        return redirect(url_for('auth.home', plan=plan, _anchor='pricing'))
 
     if current_user.is_authenticated:
         return redirect_based_on_role()
