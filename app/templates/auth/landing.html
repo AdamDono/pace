@@ -419,8 +419,7 @@
                 <a href="#courses" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Courses</a>
                 <a href="#pricing" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Pricing</a>
                 <a href="#story" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Why Us</a>
-                <a href="#features" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Technology</a>
-                <a href="#enterprise" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Enterprise</a>
+                <a href="#faq" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">FAQ</a>
             </div>
 
             <!-- Desktop Auth Actions -->
@@ -459,10 +458,8 @@
                 class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">Pricing</a>
             <a href="#story" onclick="toggleMenu()"
                 class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">Why Us</a>
-            <a href="#features" onclick="toggleMenu()"
-                class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">Technology</a>
-            <a href="#enterprise" onclick="toggleMenu()"
-                class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">Enterprise</a>
+            <a href="#faq" onclick="toggleMenu()"
+                class="text-base font-bold text-gray-800 py-2 border-b border-gray-100">FAQ</a>
             <div class="pt-2 flex flex-col gap-3">
                 <button type="button" onclick="toggleMenu(); window.triggerPacePwaInstall();" data-pwa-install-btn
                     class="inline-flex items-center justify-center gap-2 font-bold text-blue-700 bg-blue-50 border border-blue-200 py-2.5 rounded-xl shadow-sm">
@@ -878,6 +875,7 @@
         }
         .hover-cream-card:hover {
             background-color: #f0ede8 !important;
+            transition-delay: 0s !important;
         }
         .hover-cream-card:hover h4 {
             color: #111827 !important; /* gray-900 */
@@ -1000,15 +998,34 @@
                         <div class="absolute inset-0 bg-[#0d2a4a] rounded-[2rem] transform rotate-3 scale-105 opacity-10"></div>
                         <div class="absolute inset-0 bg-blue-500 rounded-[2rem] transform -rotate-2 scale-105 opacity-10"></div>
                         
-                        <!-- Main Image Container -->
-                        <div class="relative rounded-[2rem] overflow-hidden shadow-2xl p-0">
+                        <!-- Main Image Container (All 4 persona images pre-rendered & stacked for 0ms instant hover crossfade) -->
+                        <div class="relative w-full rounded-[2rem] overflow-hidden shadow-2xl p-0" style="aspect-ratio: 3 / 2; background-color: #0d2a4a;">
                             <!-- SVG squiggles for decoration (similar to reference) -->
-                            <svg class="absolute top-4 left-4 w-20 h-20 text-[#0d2a4a] opacity-20 z-10 pointer-events-none" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <svg class="absolute top-4 left-4 w-20 h-20 text-[#0d2a4a] opacity-20 z-20 pointer-events-none" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <path d="M10 50 Q 25 20 40 50 T 70 50" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/>
                                 <path d="M10 70 Q 25 40 40 70 T 70 70" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/>
                             </svg>
-                            
-                            <img id="display-img" src="{{ url_for('static', filename='images/woman graduTE.png') }}" alt="Learner" class="relative z-0 w-full h-auto object-cover transform hover:scale-105 transition-all duration-300">
+
+                            <img id="persona-img-learners"
+                                 src="{{ url_for('static', filename='images/persona-learners.webp') }}"
+                                 alt="For Learners — Young Job-Seekers and Students"
+                                 loading="eager" decoding="async"
+                                 class="persona-display-img absolute inset-0 w-full h-full object-cover transition-opacity duration-200 opacity-100 z-10">
+                            <img id="persona-img-schools"
+                                 src="{{ url_for('static', filename='images/persona-schools.webp') }}"
+                                 alt="Schools — High Schools and Colleges"
+                                 loading="eager" decoding="async"
+                                 class="persona-display-img absolute inset-0 w-full h-full object-cover transition-opacity duration-200 opacity-0 pointer-events-none z-0">
+                            <img id="persona-img-accredited"
+                                 src="{{ url_for('static', filename='images/persona-accredited.webp') }}"
+                                 alt="Accredited — SETA and QCTO Providers"
+                                 loading="eager" decoding="async"
+                                 class="persona-display-img absolute inset-0 w-full h-full object-cover transition-opacity duration-200 opacity-0 pointer-events-none z-0">
+                            <img id="persona-img-enterprise"
+                                 src="{{ url_for('static', filename='images/persona-enterprise.webp') }}"
+                                 alt="Enterprise — Corporates and Sponsors"
+                                 loading="eager" decoding="async"
+                                 class="persona-display-img absolute inset-0 w-full h-full object-cover transition-opacity duration-200 opacity-0 pointer-events-none z-0">
                         </div>
                     </div>
 
@@ -1022,16 +1039,16 @@
                         
                         <!-- Main Heading -->
                         <h2 id="display-heading" class="text-4xl lg:text-[42px] font-black text-gray-900 leading-[1.15] tracking-tight mb-6">
-                            Educate the populace to advance the nation
+                            Accelerate your career with verified, accredited skills
                         </h2>
                         
                         <!-- Paragraphs -->
                         <div class="space-y-4 text-gray-600 text-base leading-relaxed mb-10">
                             <p id="display-desc-1">
-                                This can be accomplished by highlighting any awards or recognitions that the company has received, as well as any partnerships or collaborations that it has formed with other industry leaders.
+                                Join a modern learning ecosystem designed to help you master high-demand digital and technical skills through interactive, bite-sized lessons and practical assessments.
                             </p>
                             <p id="display-desc-2">
-                                This information can help potential learners feel more confident in the platform and its ability to meet their career goals.
+                                Whether you are looking to earn a SETA/QCTO accredited certificate or simply upskill for your next promotion, Pace Academy provides the flexible pathways to get you there.
                             </p>
                         </div>
                         
@@ -1117,6 +1134,9 @@
                     entries.forEach(entry => {
                         if (entry.isIntersecting) {
                             entry.target.classList.add('in-view');
+                            setTimeout(() => {
+                                entry.target.style.transitionDelay = '0s';
+                            }, 700);
                             observer.unobserve(entry.target);
                         }
                     });
@@ -1142,31 +1162,27 @@
                 }
             });
 
-            // Dynamic Hover Content Data
+            // Dynamic Hover Content Data (Images are pre-rendered in DOM for 0ms instant switching)
             const personaData = {
                 learners: {
-                    img: "{{ url_for('static', filename='images/for learners .png') }}",
                     tag: "For Learners",
                     heading: "Accelerate your career with verified, accredited skills",
                     desc1: "Join a modern learning ecosystem designed to help you master high-demand digital and technical skills through interactive, bite-sized lessons and practical assessments.",
                     desc2: "Whether you are looking to earn a SETA/QCTO accredited certificate or simply upskill for your next promotion, Pace Academy provides the flexible pathways to get you there."
                 },
                 schools: {
-                    img: "{{ url_for('static', filename='images/school.png') }}",
                     tag: "Schools",
                     heading: "Deploy a modern digital campus in minutes, not months",
                     desc1: "Eliminate the friction of building complex IT infrastructure. Pace Academy provides high schools and colleges with an instant, modern Learning Management System.",
                     desc2: "Empower your educators to track student progress, manage assignments, and automate quiz grading seamlessly in one unified platform built specifically for modern education."
                 },
                 accredited: {
-                    img: "{{ url_for('static', filename='images/seta qtco.png') }}",
                     tag: "Accredited",
                     heading: "Deliver compliance-ready training with zero administrative stress",
                     desc1: "Stop wrestling with messy spreadsheets and manual tracking. Our turnkey delivery platform is fully structured to meet rigorous SAQA, SETA, and QCTO audit standards.",
                     desc2: "Map unit standard modules, track learner logbooks, and generate audit-ready progress digests with a single click, ensuring total peace of mind during accreditation reviews."
                 },
                 enterprise: {
-                    img: "{{ url_for('static', filename='images/corporate.png') }}",
                     tag: "Enterprise",
                     heading: "Maximize B-BBEE points through impactful corporate training",
                     desc1: "Streamline your corporate learnerships and employee upskilling initiatives. Pace Academy makes it effortless to manage sponsored cohorts and track skills development.",
@@ -1175,42 +1191,50 @@
             };
 
             let currentPersona = 'learners';
+            let personaSwitchTimer = null;
             const personaOrder = ['learners', 'schools', 'accredited', 'enterprise'];
 
             function updatePersonaDisplay(personaKey) {
                 if (currentPersona === personaKey) return;
                 currentPersona = personaKey;
-                
+
                 const data = personaData[personaKey];
                 const wrapper = document.getElementById('display-content-wrapper');
-                const img = document.getElementById('display-img');
-                
-                // Update mobile dots
+
+                // Instant image layer swap (all 4 WebPs are already loaded in DOM)
                 personaOrder.forEach(key => {
                     const dot = document.getElementById(`dot-${key}`);
                     if (dot) {
-                        dot.className = (key === personaKey) 
-                            ? 'w-2.5 h-2.5 rounded-full bg-blue-600 transition-colors' 
+                        dot.className = (key === personaKey)
+                            ? 'w-2.5 h-2.5 rounded-full bg-blue-600 transition-colors'
                             : 'w-2.5 h-2.5 rounded-full bg-gray-200 transition-colors';
                     }
+                    const layer = document.getElementById(`persona-img-${key}`);
+                    if (layer) {
+                        if (key === personaKey) {
+                            layer.classList.remove('opacity-0', 'pointer-events-none', 'z-0');
+                            layer.classList.add('opacity-100', 'z-10');
+                        } else {
+                            layer.classList.remove('opacity-100', 'z-10');
+                            layer.classList.add('opacity-0', 'pointer-events-none', 'z-0');
+                        }
+                    }
                 });
-                
-                // Fade out smoothly
-                wrapper.style.opacity = 0;
-                img.style.opacity = 0;
-                
-                setTimeout(() => {
-                    // Update content while invisible
-                    img.src = data.img;
-                    document.getElementById('display-tag-text').textContent = data.tag;
-                    document.getElementById('display-heading').textContent = data.heading;
-                    document.getElementById('display-desc-1').textContent = data.desc1;
-                    document.getElementById('display-desc-2').textContent = data.desc2;
-                    
-                    // Fade back in smoothly
-                    wrapper.style.opacity = 1;
-                    img.style.opacity = 1;
-                }, 200); // 200ms matches the fade-out duration
+
+                // Cancel any pending rapid-hover timer and update copy crisply
+                if (personaSwitchTimer) {
+                    clearTimeout(personaSwitchTimer);
+                }
+                if (wrapper) {
+                    wrapper.style.opacity = 0.25;
+                    personaSwitchTimer = setTimeout(() => {
+                        document.getElementById('display-tag-text').textContent = data.tag;
+                        document.getElementById('display-heading').textContent = data.heading;
+                        document.getElementById('display-desc-1').textContent = data.desc1;
+                        document.getElementById('display-desc-2').textContent = data.desc2;
+                        wrapper.style.opacity = 1;
+                    }, 80);
+                }
             }
 
             function nextPersona() {
@@ -2766,7 +2790,7 @@
         </div>
 
         <!-- Copyright -->
-        <p class="mt-10 text-sm text-[#0d2a4a]/60 font-medium">© 2026 Pace Academy. All Rights Reserved</p>
+        <p class="mt-10 text-sm text-[#0d2a4a]/60 font-medium">© 2026 Pace Academy. Powered by Pace Tech. All rights reserved.</p>
 
         <!-- Watermark -->
         <div class="footer-watermark mt-6">Pace Academy</div>

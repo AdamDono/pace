@@ -29,6 +29,8 @@
             left: 0;
             right: 0;
             bottom: 0;
+            pointer-events: none;
+            z-index: 0;
             background: 
                 radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.03) 0%, transparent 50%),
                 radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.03) 0%, transparent 50%),
@@ -118,9 +120,9 @@
         }
     </style>
 </head>
-<body class="modern-bg min-h-screen overflow-hidden">
+<body class="modern-bg min-h-screen overflow-x-hidden">
     <!-- Main Container -->
-    <div class="flex min-h-screen">
+    <div class="flex min-h-screen relative z-10">
         
         <!-- Left Side - Illustration & Content -->
         <div class="carousel-side flex-1 flex flex-col justify-center items-center p-12 relative slide-in-left glass-background">
@@ -215,7 +217,7 @@
         </div>
 
         <!-- Right Side - Login Form -->
-        <div class="login-form w-full max-w-md bg-white flex flex-col justify-center px-12 py-8 slide-in-right border-l border-gray-100" style="box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);">
+        <div class="login-form w-full max-w-md bg-white flex flex-col justify-center px-12 py-8 slide-in-right border-l border-gray-100 relative z-10" style="box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);">
             <!-- Text Logo -->
             <div class="text-center mb-8">
                 <h1 class="text-3xl font-bold tracking-tight">
@@ -318,15 +320,18 @@
             </form>
 
             <!-- Footer Text -->
-            <div class="mt-7 pt-5 border-t border-gray-100 text-center space-y-1.5">
+            <div class="mt-7 pt-5 border-t border-gray-100 text-center space-y-2 relative z-20">
                 <p class="text-gray-600 text-sm">
                     New learner?
-                    <a href="{{ url_for('auth.register') }}" class="font-bold text-blue-600 hover:text-blue-700">
+                    <a href="{{ url_for('auth.register') }}" class="font-bold text-blue-600 hover:text-blue-700 inline-block cursor-pointer underline">
                         Create a Free Starter Account →
                     </a>
                 </p>
                 <p class="text-gray-400 text-xs">
                     SDP &amp; Corporate cohorts: sign in with your assigned credentials
+                </p>
+                <p class="text-gray-400 text-xs pt-2">
+                    © 2026 Pace Academy. Powered by Pace Tech. All rights reserved.
                 </p>
             </div>
         </div>

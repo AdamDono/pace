@@ -62,9 +62,9 @@
             <!-- Desktop Navigation Menu -->
             <div class="hidden md:flex items-center space-x-9">
                 <a href="/#courses" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Courses</a>
+                <a href="/#pricing" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Pricing</a>
                 <a href="/#story" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Why Us</a>
-                <a href="/#features" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Technology</a>
-                <a href="/#enterprise" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">Enterprise</a>
+                <a href="/#faq" class="text-sm font-bold text-[#0d2a4a]/85 hover:text-[#0F4476] transition-colors">FAQ</a>
             </div>
 
             <!-- Desktop Auth Actions -->
@@ -97,15 +97,15 @@
                 
                 <!-- Course Hero Block -->
                 <div class="glass-card rounded-3xl p-8 md:p-10 shadow-lg bg-white relative overflow-hidden border border-gray-100">
-                    <div class="flex flex-wrap items-center gap-3 mb-6">
-                        <span class="bg-blue-50 text-blue-600 border border-blue-100 font-extrabold text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-full shadow-sm">
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <span class="bg-blue-50 text-blue-600 border border-blue-100 font-bold tracking-wider uppercase rounded-full" style="font-size: 11px; padding: 3px 10px; line-height: 1.4;">
                             {{ course.category or 'Skills Path' }}
                         </span>
-                        <span class="bg-gray-50 text-gray-600 border border-gray-100 font-extrabold text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-full shadow-sm">
+                        <span class="bg-gray-50 text-gray-600 border border-gray-200 font-bold tracking-wider uppercase rounded-full" style="font-size: 11px; padding: 3px 10px; line-height: 1.4;">
                             {{ course.difficulty_level or 'General' }}
                         </span>
                         {% if course.estimated_duration %}
-                        <span class="bg-indigo-50 text-indigo-600 border border-indigo-100 font-extrabold text-[10px] tracking-wider uppercase px-3 py-1.5 rounded-full shadow-sm">
+                        <span class="bg-indigo-50 text-indigo-600 border border-indigo-100 font-bold tracking-wider uppercase rounded-full" style="font-size: 11px; padding: 3px 10px; line-height: 1.4;">
                             ⏳ {{ course.estimated_duration }} Hours
                         </span>
                         {% endif %}
@@ -184,14 +184,14 @@
                                                 <div class="leading-none">
                                                     <span class="text-sm font-semibold text-gray-700">{{ section.title }}</span>
                                                     {% if (section.section_type == 'lesson' or section.section_type == 'quiz') and section.duration %}
-                                                    <span class="text-[10px] text-gray-400 ml-2 font-bold uppercase tracking-wider">({{ section.duration }} mins)</span>
+                                                    <span class="text-gray-400 ml-2 font-bold uppercase tracking-wider" style="font-size: 10px;">({{ section.duration }} mins)</span>
                                                     {% endif %}
                                                 </div>
                                             </div>
                                             <!-- Padlock indicating locked public view -->
-                                            <span class="text-xs text-gray-400 bg-gray-100 border border-gray-200/50 px-2 py-1 rounded-md font-bold flex items-center space-x-1">
+                                            <span class="text-gray-400 bg-gray-100 border border-gray-200 px-2 py-1 rounded-md font-bold flex items-center space-x-1" style="font-size: 11px;">
                                                 <span>🔒</span>
-                                                <span class="text-[9px] uppercase tracking-wider">Locked</span>
+                                                <span class="uppercase tracking-wider" style="font-size: 9px;">Locked</span>
                                             </span>
                                         </div>
                                         {% endfor %}

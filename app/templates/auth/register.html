@@ -12,54 +12,65 @@
     <meta name="apple-mobile-web-app-title" content="Pace Academy">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
     <link href="{{ url_for('static', filename='css/tailwind.min.css') }}" rel="stylesheet">
-    <script>
-        if (!document.querySelector('link[href*="tailwind.min.css"]').sheet) {
-            document.write('<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">');
-        }
-    </script>
     <style>
         .modern-bg { background-color: #faf9f7; }
         .input-modern { transition: all 0.25s ease; }
         .input-modern:focus {
             box-shadow: 0 8px 28px rgba(37, 99, 235, 0.10);
             border-color: #2563eb;
+            outline: none;
         }
-        @media (max-width: 768px) {
-            .promo-side { display: none; }
+        .reg-panel {
+            width: 100%;
+        }
+        @media (min-width: 768px) {
+            .reg-panel {
+                width: 480px;
+                max-width: 480px;
+                flex-shrink: 0;
+            }
+        }
+        @media (max-width: 767px) {
+            .promo-side { display: none !important; }
         }
     </style>
 </head>
 <body class="modern-bg min-h-screen flex">
 
     <!-- Left Desktop Feature Showcase -->
-    <div class="promo-side flex-1 flex flex-col justify-center items-center p-12 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 text-white relative overflow-hidden">
+    <div class="promo-side flex-1 flex flex-col justify-center items-center p-12 text-white relative overflow-hidden"
+         style="background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 50%, #312e81 100%);">
         <div class="max-w-md relative z-10 space-y-6">
-            <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-extrabold uppercase tracking-wider">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider"
+                  style="background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);">
                 🌱 Free Starter · R0 Forever
             </span>
             <h1 class="text-4xl font-black leading-tight tracking-tight">
                 From Matric to Market-Ready.
             </h1>
             <p class="text-blue-100 text-sm leading-relaxed">
-                Create your free learner account in 30 seconds — no credit card needed. Study offline on any phone and unlock your verified University APS score.
+                Create your free learner account in 30 seconds — study offline on any phone and unlock your verified University APS score.
             </p>
             <div class="space-y-3 pt-2 text-sm">
-                <div class="flex items-start gap-3 bg-white/10 border border-white/15 rounded-2xl p-3.5">
-                    <span class="w-6 h-6 rounded-full bg-emerald-400/25 text-emerald-300 flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5">✓</span>
+                <div class="flex items-start gap-3 rounded-2xl p-4" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);">
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5"
+                          style="background: rgba(52,211,153,0.25); color: #6ee7b7;">✓</span>
                     <div>
                         <p class="font-bold text-white">Free CAPS Starter Subjects</p>
                         <p class="text-xs text-blue-100">Instant enrollment into English &amp; Life Orientation lessons.</p>
                     </div>
                 </div>
-                <div class="flex items-start gap-3 bg-white/10 border border-white/15 rounded-2xl p-3.5">
-                    <span class="w-6 h-6 rounded-full bg-emerald-400/25 text-emerald-300 flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5">✓</span>
+                <div class="flex items-start gap-3 rounded-2xl p-4" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);">
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5"
+                          style="background: rgba(52,211,153,0.25); color: #6ee7b7;">✓</span>
                     <div>
                         <p class="font-bold text-white">1x Official Report Card APS Scan</p>
                         <p class="text-xs text-blue-100">Upload your school report card to verify your official SA University APS.</p>
                     </div>
                 </div>
-                <div class="flex items-start gap-3 bg-white/10 border border-white/15 rounded-2xl p-3.5">
-                    <span class="w-6 h-6 rounded-full bg-emerald-400/25 text-emerald-300 flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5">✓</span>
+                <div class="flex items-start gap-3 rounded-2xl p-4" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);">
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center font-black text-xs flex-shrink-0 mt-0.5"
+                          style="background: rgba(52,211,153,0.25); color: #6ee7b7;">✓</span>
                     <div>
                         <p class="font-bold text-white">Works Offline on Your Phone</p>
                         <p class="text-xs text-blue-100">Upgrade anytime to Matric Core (R49/mo) or All-Access Skills (R89/mo).</p>
@@ -70,7 +81,7 @@
     </div>
 
     <!-- Right Registration Form -->
-    <div class="w-full md:max-w-md lg:max-w-lg bg-white flex flex-col justify-center px-6 sm:px-12 py-8 border-l border-gray-100 shadow-xl overflow-y-auto">
+    <div class="reg-panel bg-white flex flex-col justify-center px-6 sm:px-10 py-8 border-l border-gray-100 shadow-xl overflow-y-auto relative z-10">
         <div class="max-w-sm w-full mx-auto">
             <div class="text-center mb-6">
                 <a href="{{ url_for('auth.home') }}" class="inline-block">
@@ -78,8 +89,8 @@
                         <span class="text-gray-900">Pace</span><span class="text-blue-600">Academy</span>
                     </h1>
                 </a>
-                <p class="text-xs sm:text-sm text-gray-500 mt-1.5 font-medium">
-                    Create your <strong class="text-blue-600">Free Starter</strong> learner account
+                <p class="text-xs sm:text-sm text-gray-500 mt-1 font-medium">
+                    Instant <strong class="text-blue-600">Free Starter</strong> learner sign-up
                 </p>
             </div>
 
@@ -87,8 +98,8 @@
                 {% if messages %}
                     <div class="mb-4 space-y-2">
                         {% for category, message in messages %}
-                        <div class="rounded-xl border px-3.5 py-2.5 text-xs font-semibold
-                            {% if category == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800
+                        <div class="rounded-xl border px-4 py-2.5 text-xs font-semibold
+                            {% if category == 'success' %}bg-green-50 border-green-200 text-green-800
                             {% elif category == 'info' %}bg-blue-50 border-blue-200 text-blue-800
                             {% else %}bg-red-50 border-red-200 text-red-700{% endif %}">
                             {{ message }}
@@ -98,7 +109,7 @@
                 {% endif %}
             {% endwith %}
 
-            <form method="POST" action="{{ url_for('auth.register') }}" class="space-y-4">
+            <form id="freeStarterRegForm" method="POST" action="{{ url_for('auth.register') }}" class="space-y-4">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <!-- Anti-bot honeypot -->
                 <div style="position:absolute;left:-9999px;opacity:0;pointer-events:none;" aria-hidden="true">
@@ -106,33 +117,33 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Full Name</label>
-                    <input type="text" name="full_name" required
+                    <label for="reg-full-name" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Full Name</label>
+                    <input id="reg-full-name" type="text" name="full_name" required
                            value="{{ form_data.get('full_name', '') }}"
                            placeholder="e.g. Sihle Mofokeng"
-                           class="input-modern w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white text-sm text-gray-900">
+                           class="input-modern w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Email Address</label>
-                    <input type="email" name="email" required
+                    <label for="reg-email" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Email Address</label>
+                    <input id="reg-email" type="email" name="email" required
                            value="{{ form_data.get('email', '') }}"
                            placeholder="you@gmail.com"
-                           class="input-modern w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white text-sm text-gray-900">
+                           class="input-modern w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900">
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">WhatsApp Number</label>
-                        <input type="tel" name="phone" required
+                        <label for="reg-phone" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">WhatsApp Number</label>
+                        <input id="reg-phone" type="tel" name="phone" required
                                value="{{ form_data.get('phone', '') }}"
                                placeholder="082 123 4567"
-                               class="input-modern w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white text-sm text-gray-900">
+                               class="input-modern w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">I Am Studying</label>
-                        <select name="learner_track"
-                                class="input-modern w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white text-sm text-gray-900">
+                        <label for="reg-track" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">I Am Studying</label>
+                        <select id="reg-track" name="learner_track"
+                                class="input-modern w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900">
                             <option value="Grade 12 (Matric)">Grade 12 (Matric)</option>
                             <option value="Grade 11">Grade 11</option>
                             <option value="Grade 10">Grade 10</option>
@@ -143,30 +154,31 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Create Password</label>
+                    <label for="reg-password" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Create Password</label>
                     <div class="relative">
                         <input type="password" name="password" id="reg-password" required minlength="6"
                                placeholder="At least 6 characters"
-                               class="input-modern w-full px-4 py-2.5 pr-11 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white text-sm text-gray-900">
-                        <button type="button" onclick="toggleRegPwd()" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-blue-600 text-xs font-bold">
+                               class="input-modern w-full px-4 py-2 pr-14 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900">
+                        <button type="button" onclick="toggleRegPwd()" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 text-xs font-bold cursor-pointer">
                             <span id="reg-pwd-lbl">Show</span>
                         </button>
                     </div>
                 </div>
 
-                <button type="submit"
-                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl transition shadow-md hover:shadow-lg text-sm">
-                    Create Free Account &amp; Start Learning →
+                <button type="submit" id="reg-submit-btn"
+                        class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-xl transition shadow-md text-sm cursor-pointer relative z-20"
+                        style="background-color: #2563eb;">
+                    Create Free Starter Account →
                 </button>
             </form>
 
-            <div class="mt-6 pt-5 border-t border-gray-100 text-center space-y-2">
+            <div class="mt-6 pt-5 border-t border-gray-100 text-center space-y-2 relative z-20">
                 <p class="text-sm text-gray-600">
                     Already have an account?
-                    <a href="{{ url_for('auth.login') }}" class="font-bold text-blue-600 hover:text-blue-700">Sign in</a>
+                    <a href="{{ url_for('auth.login') }}" class="font-bold text-blue-600 underline">Sign in</a>
                 </p>
-                <p class="text-[11px] text-gray-400">
-                    🔒 Free forever · No credit card required · POPIA Compliant
+                <p class="text-xs text-gray-400 pt-1">
+                    © 2026 Pace Academy. Powered by Pace Tech. All rights reserved.
                 </p>
             </div>
         </div>
@@ -183,6 +195,15 @@
                 inp.type = 'password';
                 lbl.textContent = 'Show';
             }
+        }
+
+        const regForm = document.getElementById('freeStarterRegForm');
+        const regBtn = document.getElementById('reg-submit-btn');
+        if (regForm && regBtn) {
+            regForm.addEventListener('submit', function () {
+                regBtn.textContent = 'Creating Free Starter Account...';
+                regBtn.style.opacity = '0.85';
+            });
         }
     </script>
     <script src="{{ url_for('static', filename='js/pace-pwa-install.js') }}" defer></script>
