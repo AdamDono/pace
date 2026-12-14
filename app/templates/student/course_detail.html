@@ -397,6 +397,68 @@
         }
     });
 
+    // Helper to highlight any section link in sidebar, expand its module, update breadcrumbs & navigation
+    function syncActiveSidebarSection(sectionId) {
+        if (!sectionId) return;
+        const targetBtn = document.getElementById('sidebar-link-' + sectionId);
+        if (!targetBtn) return;
+
+        targetBtn.removeAttribute('disabled');
+        targetBtn.classList.remove('cursor-not-allowed', 'opacity-50');
+        targetBtn.classList.add('cursor-pointer');
+
+        document.querySelectorAll('.sidebar-section-link').forEach(el => {
+            el.classList.remove('bg-indigo-50', 'bg-indigo-50/80', 'text-indigo-700', 'border-indigo-600', 'font-bold');
+            el.classList.add('bg-white', 'border-l-4', 'border-transparent');
+            const titleEl = el.querySelector('span.truncate');
+            if (titleEl) {
+                titleEl.classList.remove('text-indigo-700', 'font-bold');
+                titleEl.classList.add('text-gray-700', 'font-medium');
+            }
+        });
+
+        targetBtn.classList.remove('bg-white', 'border-transparent');
+        targetBtn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-l-4', 'border-indigo-600', 'font-bold');
+        const activeTitleEl = targetBtn.querySelector('span.truncate');
+        if (activeTitleEl) {
+            activeTitleEl.classList.remove('text-gray-700', 'font-medium');
+            activeTitleEl.classList.add('text-indigo-700', 'font-bold');
+        }
+
+        const parentModuleId = targetBtn.getAttribute('data-parent-module-id');
+        if (parentModuleId) {
+            const moduleContainer = document.getElementById(parentModuleId);
+            if (moduleContainer && moduleContainer.classList.contains('hidden')) {
+                moduleContainer.classList.remove('hidden');
+                const arrowId = parentModuleId.replace('module-', 'module-arrow-');
+                const arrow = document.getElementById(arrowId);
+                if (arrow) arrow.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        const parentHeader = parentModuleId
+            ? document.querySelector(`button[onclick="toggleSidebarModule('${parentModuleId}')"]`)
+            : null;
+        const moduleTitle = (parentHeader && parentHeader.querySelector('.font-bold'))
+            ? parentHeader.querySelector('.font-bold').textContent.trim()
+            : 'Course';
+        const sectionTitle = activeTitleEl ? activeTitleEl.textContent.trim() : 'Lesson';
+        const crumbs = document.getElementById('reader-breadcrumbs');
+        if (crumbs) crumbs.textContent = `${moduleTitle} / ${sectionTitle}`;
+
+        window.CURRENT_SECTION_ID = String(sectionId);
+        window.currentActiveSectionId = String(sectionId);
+        try {
+            sessionStorage.setItem('activeSectionId', String(sectionId));
+            sessionStorage.setItem('activeSectionId_{{ course.id }}', String(sectionId));
+        } catch (e) {}
+
+        targetBtn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (typeof updateNavigationButtons === 'function') {
+            updateNavigationButtons();
+        }
+    }
+
     // Instant Section Progression without page refresh
     document.addEventListener('sectionCompleted', function (evt) {
         console.log('⚡ Instant Section Completion Event:', evt.detail);
@@ -412,7 +474,7 @@
                 currentBtn.setAttribute('data-completed', 'true');
                 const iconBox = currentBtn.querySelector('.flex-shrink-0');
                 if (iconBox) {
-                    iconBox.innerHTML = '<div class="w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white text-[10px] font-bold shadow-sm">✓</div>';
+                    iconBox.innerHTML = '<div class="w-4 h-4 rounded-full bg-green-500 flex items-center justify-center text-white font-bold shadow-sm" style="background-color:#10b981;color:#ffffff;font-size:10px;">✓</div>';
                 }
             }
         }
@@ -424,41 +486,27 @@
                 nextBtn.removeAttribute('disabled');
                 nextBtn.classList.remove('cursor-not-allowed', 'opacity-50');
                 nextBtn.classList.add('cursor-pointer');
-                
+
                 const nextIconBox = nextBtn.querySelector('.flex-shrink-0');
                 if (nextIconBox && (nextIconBox.innerHTML.includes('🔒') || nextIconBox.textContent.includes('🔒'))) {
                     nextIconBox.innerHTML = '<div class="w-3.5 h-3.5 rounded-full border-2 border-gray-300"></div>';
                 }
 
-                // Update active sidebar link styling (unless staying on inline quiz results)
                 if (!data.keep_current_active) {
-                    document.querySelectorAll('.sidebar-section-link').forEach(el => {
-                        el.classList.remove('bg-indigo-50', 'bg-indigo-50/80', 'text-indigo-700', 'border-l-4', 'border-indigo-600', 'font-bold');
-                        el.classList.add('bg-white', 'border-transparent');
-                    });
-                    nextBtn.classList.remove('bg-white', 'border-transparent');
-                    nextBtn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-l-4', 'border-indigo-600', 'font-bold');
-                }
-
-                // Expand parent module if collapsed
-                const parentModuleId = nextBtn.getAttribute('data-parent-module-id');
-                if (parentModuleId) {
-                    const moduleContainer = document.getElementById(parentModuleId);
-                    if (moduleContainer && moduleContainer.classList.contains('hidden')) {
-                        moduleContainer.classList.remove('hidden');
-                        const arrowId = parentModuleId.replace('module-', 'module-arrow-');
-                        const arrow = document.getElementById(arrowId);
-                        if (arrow) arrow.style.transform = 'rotate(180deg)';
-                    }
+                    syncActiveSidebarSection(nextSecId);
+                    if (typeof stopTimeTracking === 'function') stopTimeTracking();
+                    if (typeof startTimeTracking === 'function') startTimeTracking(nextSecId);
                 }
             }
         }
 
-        // 3. Recalculate progress percentage live on sidebar
-        const allLinks = document.querySelectorAll('.sidebar-section-link');
-        const completedLinks = document.querySelectorAll('.sidebar-section-link[data-completed="true"], .sidebar-section-link .bg-emerald-500');
+        // 3. Recalculate progress percentage live on sidebar (count unique completed links)
+        const allLinks = Array.from(document.querySelectorAll('.sidebar-section-link'));
+        const completedCount = allLinks.filter(el =>
+            el.getAttribute('data-completed') === 'true' || Boolean(el.querySelector('.bg-green-500, .bg-emerald-500'))
+        ).length;
         if (allLinks.length > 0) {
-            const pct = Math.round((completedLinks.length / allLinks.length) * 100);
+            const pct = Math.round((completedCount / allLinks.length) * 100);
             const progressBar = document.getElementById('course-progress-bar');
             const progressText = document.getElementById('progress-percentage');
             if (progressBar) progressBar.style.width = pct + '%';
@@ -617,7 +665,7 @@
                                         {% if section.id in locked_sections %}
                                              <span class="text-gray-400 text-xs">🔒</span>
                                         {% elif section_completed %}
-                                            <div class="w-4 h-4 rounded-full bg-emerald-500 flex items-center justify-center text-white text-[10px]">✓</div>
+                                            <div class="w-4 h-4 rounded-full bg-green-500 flex items-center justify-center text-white" style="background-color:#10b981;color:#ffffff;font-size:10px;">✓</div>
                                         {% else %}
                                             <div class="w-3.5 h-3.5 rounded-full border-2 border-gray-300"></div>
                                         {% endif %}
@@ -894,29 +942,10 @@
         links.forEach(link => {
             link.addEventListener('click', function(e) {
                 const sectionId = this.getAttribute('data-section-id');
-                const parentModuleId = this.getAttribute('data-parent-module-id');
-                
-                // Track time
                 stopTimeTracking();
                 startTimeTracking(sectionId);
-                
-                // Save current section to sessionStorage so progress isn't lost on refresh
-                sessionStorage.setItem('activeSectionId', sectionId);
-                
-                // Highlight active link
-                links.forEach(l => {
-                    l.classList.remove('bg-indigo-50', 'text-indigo-700', 'font-bold', 'border-l-4', 'border-indigo-600');
-                    l.classList.add('border-transparent');
-                });
-                this.classList.remove('border-transparent');
-                this.classList.add('bg-indigo-50', 'text-indigo-700', 'font-bold', 'border-l-4', 'border-indigo-600');
-                
-                // Update breadcrumbs in header
-                const parentHeader = document.querySelector(`button[onclick="toggleSidebarModule('${parentModuleId}')"]`);
-                const moduleTitle = parentHeader ? parentHeader.querySelector('.font-bold').textContent.trim() : 'Course';
-                const sectionTitle = this.querySelector('span.truncate').textContent.trim();
-                document.getElementById('reader-breadcrumbs').textContent = `${moduleTitle} / ${sectionTitle}`;
-                
+                syncActiveSidebarSection(sectionId);
+
                 // Trigger YouTube embed enhancement after content swaps (give it a small delay for HTMX swap)
                 setTimeout(() => {
                     enhanceYouTubeEmbeds(document.getElementById('main-reader-content'));
@@ -1657,9 +1686,15 @@
 
     document.addEventListener('htmx:afterSwap', function(evt) {
         if (evt.detail.target && evt.detail.target.id === 'main-reader-content') {
-            const activeLink = document.querySelector('.sidebar-section-link.border-blue-600, .sidebar-section-link.active');
-            if (activeLink && activeLink.dataset.sectionId) {
-                window.CURRENT_SECTION_ID = activeLink.dataset.sectionId;
+            const swappedSectionEl = evt.detail.target.querySelector('[id^="section-content-"]');
+            if (swappedSectionEl) {
+                const swappedSecId = swappedSectionEl.id.replace('section-content-', '');
+                if (swappedSecId && typeof syncActiveSidebarSection === 'function') {
+                    syncActiveSidebarSection(swappedSecId);
+                }
+            }
+            if (typeof updateNavigationButtons === 'function') {
+                setTimeout(updateNavigationButtons, 0);
             }
         }
     });

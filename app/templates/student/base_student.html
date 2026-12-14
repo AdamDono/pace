@@ -1179,7 +1179,7 @@
             }
             const controller = new AbortController();
             window._paceReadControllers.push(controller);
-            const timer = setTimeout(() => controller.abort(), 14000);
+            const timer = setTimeout(() => controller.abort(), 25000);
             try {
                 const res = await fetch('/student/api/ai-tutor/speak', {
                     method: 'POST',
@@ -1274,9 +1274,10 @@
                 window._paceReadBtn = btnEl;
             }
 
-            // Stream the entire lesson seamlessly using Bookworm's exact neural voice (Puck)
-            // in snappy ~280-char sentence chunks with background prefetching of the next chunk!
-            const chunks = window._paceSplitIntoChunks(rawText, 280);
+            // Stream the entire lesson seamlessly using Bookworm's exact neural voice
+            // in clean ~1400-char sentence-aligned chunks with background prefetching of the next chunk
+            // (cuts API calls ~5x per lesson while keeping zero pause between chunks).
+            const chunks = window._paceSplitIntoChunks(rawText, 1400);
             let nextFetchPromise = window._paceFetchBookwormChunk(chunks[0], runId);
 
             for (let i = 0; i < chunks.length; i++) {

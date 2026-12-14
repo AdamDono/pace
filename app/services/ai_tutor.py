@@ -460,25 +460,60 @@ Ensure the output is clean JSON only.
         return "idle"
 
     _AUDIO_CACHE: Dict[str, str] = {}
+    _GEMINI_TTS_COOLDOWN_UNTIL: Optional[float] = None
+
+    @staticmethod
+    def _synthesize_edge_neural_mp3(clean_text: str, voice: str = "Puck") -> Optional[str]:
+        """Fallback high-quality neural voice via Edge TTS when Gemini TTS quota is exhausted."""
+        import asyncio
+        import edge_tts
+
+        voice_map = {
+            "Puck": "en-US-AndrewMultilingualNeural",
+            "Charon": "en-ZA-LukeNeural",
+            "Kore": "en-ZA-LeahNeural",
+            "Aoede": "en-US-AvaMultilingualNeural",
+            "Fenrir": "en-US-BrianMultilingualNeural",
+        }
+        edge_voice = voice_map.get(voice, "en-US-AndrewMultilingualNeural")
+
+        async def _run() -> bytes:
+            comm = edge_tts.Communicate(clean_text, edge_voice, rate="-2%")
+            buf = io.BytesIO()
+            async for chunk in comm.stream():
+                if chunk.get("type") == "audio":
+                    buf.write(chunk["data"])
+            return buf.getvalue()
+
+        loop = asyncio.new_event_loop()
+        try:
+            mp3_bytes = loop.run_until_complete(_run())
+        finally:
+            loop.close()
+
+        if not mp3_bytes or len(mp3_bytes) < 200:
+            return None
+        mp3_b64 = base64.b64encode(mp3_bytes).decode("utf-8")
+        return f"data:audio/mpeg;base64,{mp3_b64}"
 
     @classmethod
     def generate_neural_speech(cls, text: str, voice: str = "Puck") -> Dict[str, Any]:
         """
-        Generates realistic human neural voice audio using Google Gemini TTS models.
-        Returns a base64 encoded audio/wav data URI for direct browser playback.
+        Generates realistic human neural voice audio (Gemini TTS primary, Edge Neural TTS automatic fallback).
+        Returns a base64 encoded audio data URI for direct browser playback.
         """
         import hashlib
         import base64
         import io
+        import time
         import wave
 
         clean_text = _clean_text(text)
         if not clean_text:
             return {"success": False, "error": "Text is empty."}
 
-        # Read the full response (cap safely at 1800 chars on a sentence boundary to avoid mid-word cutoffs)
+        # Read the full passage (cap safely at 1800 chars on a sentence boundary to avoid mid-word cutoffs)
         if len(clean_text) > 1800:
-            import re
             truncated = clean_text[:1800]
             last_end = max(truncated.rfind('.'), truncated.rfind('!'), truncated.rfind('?'))
             if last_end > 400:
@@ -490,71 +525,75 @@ Ensure the output is clean JSON only.
         if cache_key in cls._AUDIO_CACHE:
             return {"success": True, "audio_url": cls._AUDIO_CACHE[cache_key]}
 
+        last_error = None
         api_key = AIService.get_api_key()
-        if not api_key:
-            return {"success": False, "error": "Gemini API key not configured."}
+        in_cooldown = cls._GEMINI_TTS_COOLDOWN_UNTIL is not None and time.time() < cls._GEMINI_TTS_COOLDOWN_UNTIL
 
-        # Use only valid Gemini 2.5 Flash TTS model; avoid non-existent models
-        current_model = "gemini-2.5-flash-preview-tts"
-
-        payload = {
-            "contents": [
-                {
-                    "parts": [{"text": clean_text}]
-                }
-            ],
-            "generationConfig": {
-                "responseModalities": ["AUDIO"],
-                "speechConfig": {
-                    "voiceConfig": {
-                        "prebuiltVoiceConfig": {
-                            "voiceName": voice
+        if api_key and not in_cooldown:
+            current_model = "gemini-2.5-flash-preview-tts"
+            payload = {
+                "contents": [{"parts": [{"text": clean_text}]}],
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {
+                        "voiceConfig": {
+                            "prebuiltVoiceConfig": {"voiceName": voice}
                         }
                     }
                 }
             }
-        }
 
-        try:
-            import certifi
-            ssl_verify = certifi.where()
-        except ImportError:
-            ssl_verify = True
-
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent?key={api_key}"
-        last_error = None
-        for _attempt in range(2):
             try:
-                res = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, timeout=25, verify=ssl_verify)
-                if res.status_code == 200:
-                    data = res.json()
-                    pcm_b64 = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
-                    pcm_bytes = base64.b64decode(pcm_b64)
+                import certifi
+                ssl_verify = certifi.where()
+            except ImportError:
+                ssl_verify = True
 
-                    # Wrap in standard 24kHz mono WAV container
-                    wav_io = io.BytesIO()
-                    with wave.open(wav_io, 'wb') as wav_file:
-                        wav_file.setnchannels(1)
-                        wav_file.setsampwidth(2)
-                        wav_file.setframerate(24000)
-                        wav_file.writeframes(pcm_bytes)
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent?key={api_key}"
+            for _attempt in range(2):
+                try:
+                    res = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, timeout=22, verify=ssl_verify)
+                    if res.status_code == 200:
+                        data = res.json()
+                        pcm_b64 = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+                        pcm_bytes = base64.b64decode(pcm_b64)
 
-                    wav_b64 = base64.b64encode(wav_io.getvalue()).decode('utf-8')
-                    audio_url = f"data:audio/wav;base64,{wav_b64}"
+                        wav_io = io.BytesIO()
+                        with wave.open(wav_io, 'wb') as wav_file:
+                            wav_file.setnchannels(1)
+                            wav_file.setsampwidth(2)
+                            wav_file.setframerate(24000)
+                            wav_file.writeframes(pcm_bytes)
 
-                    # Cache recent responses
-                    if len(cls._AUDIO_CACHE) > 100:
-                        cls._AUDIO_CACHE.pop(next(iter(cls._AUDIO_CACHE)))
-                    cls._AUDIO_CACHE[cache_key] = audio_url
+                        wav_b64 = base64.b64encode(wav_io.getvalue()).decode('utf-8')
+                        audio_url = f"data:audio/wav;base64,{wav_b64}"
 
-                    return {"success": True, "audio_url": audio_url}
-                else:
-                    last_error = f"{res.status_code}: {res.text[:120]}"
-            except Exception as e:
-                last_error = str(e)
+                        if len(cls._AUDIO_CACHE) > 100:
+                            cls._AUDIO_CACHE.pop(next(iter(cls._AUDIO_CACHE)))
+                        cls._AUDIO_CACHE[cache_key] = audio_url
+                        return {"success": True, "audio_url": audio_url, "provider": "gemini"}
+                    else:
+                        last_error = f"{res.status_code}: {res.text[:160]}"
+                        if res.status_code == 429:
+                            # Avoid burning latency on repeated 429s when daily/RPM quota is exhausted
+                            cls._GEMINI_TTS_COOLDOWN_UNTIL = time.time() + 600
+                            break
+                except Exception as e:
+                    last_error = str(e)
+
+        # Fallback: High-quality Edge Neural Voice (no robotic browser SpeechSynthesis)
+        try:
+            edge_audio_url = cls._synthesize_edge_neural_mp3(clean_text, voice=voice)
+            if edge_audio_url:
+                if len(cls._AUDIO_CACHE) > 100:
+                    cls._AUDIO_CACHE.pop(next(iter(cls._AUDIO_CACHE)))
+                cls._AUDIO_CACHE[cache_key] = edge_audio_url
+                return {"success": True, "audio_url": edge_audio_url, "provider": "neural_fallback"}
+        except Exception as edge_err:
+            last_error = f"{last_error or ''} | Edge fallback: {edge_err}".strip(' |')
 
         logger.warning(f"Neural speech generation failed: {last_error}")
-        return {"success": False, "error": last_error}
+        return {"success": False, "error": last_error or "Neural TTS unavailable."}
 
     @classmethod
     def transcribe_audio(cls, audio_bytes: bytes, mime_type: str = "audio/webm") -> Dict[str, Any]:
