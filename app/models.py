@@ -42,6 +42,9 @@ class User(db.Model, UserMixin):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     login_count = db.Column(db.Integer, default=0)
     
+    # Plan & Subscription Tier ('free', 'matric_core', 'varsity_pro', 'skills_all_access', 'accredited', 'sponsored')
+    plan_tier = db.Column(db.String(30), default='sponsored', nullable=True)
+
     # Suspension/Ban fields
     is_suspended = db.Column(db.Boolean, default=False)
     is_banned = db.Column(db.Boolean, default=False)
@@ -52,7 +55,8 @@ class User(db.Model, UserMixin):
 
     # Explicit __init__ to handle all fields
     def __init__(self, email, username, password, role, bio=None, contact=None, 
-                 first_name=None, last_name=None, specialization=None, id_number=None):
+                 first_name=None, last_name=None, specialization=None, id_number=None,
+                 plan_tier='sponsored'):
         self.email = email
         self.username = username
         self.password = password  # Triggers @password.setter
@@ -63,8 +67,33 @@ class User(db.Model, UserMixin):
         self.last_name = last_name
         self.specialization = specialization
         self.id_number = id_number
+        self.plan_tier = plan_tier
         self.created_at = datetime.utcnow()
         self.login_count = 0
+
+    PLAN_TIER_LABELS = {
+        'free': 'Free Starter (R0)',
+        'matric_core': 'Matric Core (R49/mo)',
+        'varsity_pro': 'Varsity & Skills Pro (R79/mo)',
+        'skills_all_access': 'All-Access Skills (R89/mo)',
+        'accredited': 'Accredited Pass (R799)',
+        'sponsored': 'Sponsored / SDP Cohort',
+    }
+
+    @property
+    def effective_plan_tier(self):
+        return (self.plan_tier or 'sponsored').strip().lower()
+
+    @property
+    def is_pro(self):
+        """True for staff, SDP/sponsored learners, and all paid tiers; False only for Free Starter self-signups."""
+        if self.role in ('admin', 'teacher'):
+            return True
+        return self.effective_plan_tier != 'free'
+
+    @property
+    def plan_tier_label(self):
+        return self.PLAN_TIER_LABELS.get(self.effective_plan_tier, self.effective_plan_tier.replace('_', ' ').title())
 
     @property
     def full_name(self):

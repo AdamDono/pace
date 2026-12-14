@@ -190,12 +190,22 @@
                                             ✉
                                         </a>
                                         
-                                        <!-- Approve and Enroll -->
-                                        {% if lead.status != 'enrolled' and lead.lead_type == 'individual' %}
+                                        <!-- Direct link to existing student profile if already registered -->
+                                        {% set matched_uid = existing_users_by_email.get((lead.email or '')|lower) if existing_users_by_email is defined else None %}
+                                        {% if matched_uid %}
+                                        <a href="{{ url_for('admin.user_detail', user_id=matched_uid) }}"
+                                           class="text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1.5 rounded-lg transition-all whitespace-nowrap"
+                                           title="Open existing student account & manage tier/courses">
+                                            Manage User ↗
+                                        </a>
+                                        {% endif %}
+
+                                        <!-- Approve and Enroll / Upgrade -->
+                                        {% if lead.status != 'enrolled' and lead.lead_type in ('individual', 'school_plan', 'skills_plan') %}
                                         <form action="{{ url_for('admin.approve_enroll_lead', lead_id=lead.id) }}" method="POST" class="inline">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <button type="submit" class="text-xs font-bold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap" title="Create user account and enroll in course">
-                                                Approve & Enroll
+                                            <button type="submit" class="text-xs font-bold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap" title="Activate tier and/or enroll student in requested course">
+                                                Approve &amp; Activate
                                             </button>
                                         </form>
                                         {% endif %}

@@ -811,8 +811,12 @@ def unban_user(user_id):
 @admin_required
 def leads():
     from app.models import Lead
-    leads = Lead.query.order_by(Lead.created_at.desc()).all()
-    return render_template('admin/leads.html', leads=leads)
+    leads_list = Lead.query.order_by(Lead.created_at.desc()).all()
+    existing_users_by_email = {
+        (u.email or '').lower(): u.id
+        for u in User.query.with_entities(User.id, User.email).all()
+    }
+    return render_template('admin/leads.html', leads=leads_list, existing_users_by_email=existing_users_by_email)
 
 @admin_bp.route('/leads/<int:lead_id>/status/<status>')
 @admin_required
@@ -848,8 +852,20 @@ def approve_enroll_lead(lead_id):
     lead = Lead.query.get_or_404(lead_id)
     
     # Check if a user with this email already exists
-    user = User.query.filter_by(email=lead.email).first()
+    user = User.query.filter(func.lower(User.email) == (lead.email or '').strip().lower()).first()
     password_generated = None
+
+    # Infer target plan tier from inquiry_type if this is a plan or upgrade lead
+    inq_low = (lead.inquiry_type or '').lower()
+    inferred_tier = None
+    if 'varsity' in inq_low:
+        inferred_tier = 'varsity_pro'
+    elif 'matric core' in inq_low:
+        inferred_tier = 'matric_core'
+    elif 'all-access' in inq_low or 'all access' in inq_low:
+        inferred_tier = 'skills_all_access'
+    elif 'accredited' in inq_low:
+        inferred_tier = 'accredited'
     
     if not user:
         # Create username: strip email handle or slugify full name
@@ -870,15 +886,19 @@ def approve_enroll_lead(lead_id):
         last_name = parts[1] if len(parts) > 1 else ''
         
         user = User(
-            email=lead.email,
+            email=lead.email.strip().lower(),
             username=username,
+            password=password_generated,
             role='student',
             first_name=first_name,
             last_name=last_name,
-            contact=lead.phone
+            contact=lead.phone,
+            plan_tier=inferred_tier or 'sponsored',
         )
-        user.password = password_generated
         db.session.add(user)
+        db.session.commit()
+    elif inferred_tier:
+        user.plan_tier = inferred_tier
         db.session.commit()
     
     # Enroll the student in the requested course (if lead has course_id)
@@ -909,8 +929,18 @@ def approve_enroll_lead(lead_id):
                             db.session.add(prog)
                 db.session.commit()
                 
-    # Update lead status
+    # Update lead status & notify existing user in-app
     lead.status = 'enrolled'
+    if not password_generated:
+        from app.models import Notification
+        note_msg = f"🎉 Your request ({lead.inquiry_type or (lead.course.title if lead.course else 'Upgrade')}) has been approved and activated!"
+        db.session.add(Notification(
+            user_id=user.id,
+            notification_type='plan_upgrade',
+            title='Plan / Course Upgrade Activated!',
+            message=note_msg,
+            link_url='/student/dashboard'
+        ))
     db.session.commit()
     
     # Send email notification if password was generated
@@ -918,17 +948,17 @@ def approve_enroll_lead(lead_id):
         try:
             from app.utils.email import send_welcome_email
             send_welcome_email(user, password_generated)
-            flash(f'Account created and welcome email sent to {user.email}.', 'success')
+            flash(f'Account created ({user.plan_tier_label}) and welcome email sent to {user.email}.', 'success')
         except Exception as e:
-            flash(f'Student enrolled, but welcome email sending failed: {str(e)}', 'warning')
+            flash(f'Student activated ({user.plan_tier_label}), but welcome email sending failed: {str(e)}', 'warning')
     else:
-        # User already existed, send standard enrollment notification
-        try:
-            from app.utils.email import send_enrollment_email
-            send_enrollment_email(user, course)
-            flash(f'Existing student {user.email} enrolled in course.', 'success')
-        except Exception as e:
-            flash(f'Student enrolled, but enrollment notification failed: {str(e)}', 'warning')
+        if lead.course_id and lead.course:
+            try:
+                from app.utils.email import send_enrollment_email
+                send_enrollment_email(user, lead.course)
+            except Exception:
+                pass
+        flash(f'Activated {user.email} ({user.plan_tier_label}). Manage their courses anytime under Users.', 'success')
             
     return redirect(url_for('admin.leads'))
 
@@ -937,6 +967,8 @@ def approve_enroll_lead(lead_id):
 @admin_bp.route('/users/<int:user_id>')
 @admin_required
 def user_detail(user_id):
+    from app.routes.cohorts import CourseCohort, CourseCohortMember
+
     user = User.query.get_or_404(user_id)
     enrollments = (
         Enrollment.query
@@ -951,12 +983,174 @@ def user_detail(user_id):
         .order_by(Course.created_at.desc()).all()
     ) if user.role == 'teacher' else []
 
+    available_courses = []
+    cohorts_by_course = {}
+    student_cohorts = {}
+    if user.role == 'student':
+        enrolled_course_ids = {e.course_id for e in enrollments}
+        all_approved = Course.query.filter_by(status='approved').order_by(Course.title.asc()).all()
+        available_courses = [c for c in all_approved if c.id not in enrolled_course_ids]
+
+        all_cohorts = CourseCohort.query.order_by(CourseCohort.name.asc()).all()
+        for ch in all_cohorts:
+            cohorts_by_course.setdefault(ch.course_id, []).append({
+                'id': ch.id,
+                'name': ch.name,
+                'org': ch.organization_name or '',
+            })
+
+        memberships = CourseCohortMember.query.filter_by(student_id=user_id).all()
+        cohort_lookup = {ch.id: ch for ch in all_cohorts}
+        for m in memberships:
+            if m.cohort_id in cohort_lookup:
+                student_cohorts[m.course_id] = cohort_lookup[m.cohort_id]
+
     return render_template(
         'admin/user_detail.html',
         user=user,
         enrollments=enrollments,
         courses_taught=courses_taught,
+        available_courses=available_courses,
+        cohorts_by_course=cohorts_by_course,
+        student_cohorts=student_cohorts,
+        plan_tiers=User.PLAN_TIER_LABELS,
     )
+
+
+@admin_bp.route('/users/<int:user_id>/update-tier', methods=['POST'])
+@admin_required
+def update_user_plan_tier(user_id):
+    """Switch a student's plan tier (e.g. Free Starter -> Matric Core / All-Access / Sponsored SDP)."""
+    from app.models import Enrollment, EnrollmentSection, Notification
+    from app.routes.auth import ensure_free_starter_enrollments
+
+    user = User.query.get_or_404(user_id)
+    if user.role != 'student':
+        flash('Plan tiers apply to student accounts only.', 'warning')
+        return redirect(url_for('admin.user_detail', user_id=user_id))
+
+    new_tier = (request.form.get('plan_tier') or 'free').strip().lower()
+    if new_tier not in User.PLAN_TIER_LABELS:
+        flash('Invalid plan tier selected.', 'danger')
+        return redirect(url_for('admin.user_detail', user_id=user_id))
+
+    user.plan_tier = new_tier
+    auto_enroll = request.form.get('auto_enroll_tier_courses') == '1'
+    auto_added = 0
+
+    if auto_enroll:
+        if new_tier == 'free':
+            auto_added += ensure_free_starter_enrollments(user)
+        elif new_tier in ('matric_core', 'varsity_pro'):
+            auto_added += ensure_free_starter_enrollments(user)
+            school_courses = Course.query.filter(
+                Course.status == 'approved',
+                Course.visibility != 'private'
+            ).all()
+            school_keywords = ('grade', 'matric', 'caps', 'math', 'science', 'english', 'life orientation', 'accounting', 'geography', 'history')
+            for c in school_courses:
+                hay = f"{c.title or ''} {c.category or ''} {c.tags or ''}".lower()
+                if any(k in hay for k in school_keywords):
+                    if not Enrollment.query.filter_by(student_id=user.id, course_id=c.id).first():
+                        enr = Enrollment(student_id=user.id, course_id=c.id)
+                        db.session.add(enr)
+                        db.session.flush()
+                        for sec in Section.query.filter_by(course_id=c.id).all():
+                            db.session.add(EnrollmentSection(enrollment_id=enr.id, section_id=sec.id, completed=False))
+                        auto_added += 1
+        elif new_tier == 'skills_all_access':
+            skills_courses = Course.query.filter(
+                Course.status == 'approved',
+                Course.visibility != 'private'
+            ).all()
+            for c in skills_courses:
+                cat_low = (c.category or '').lower()
+                is_accred = bool((c.accreditation_name or '').strip()) or cat_low in ('qcto', 'seta')
+                if not is_accred and not Enrollment.query.filter_by(student_id=user.id, course_id=c.id).first():
+                    enr = Enrollment(student_id=user.id, course_id=c.id)
+                    db.session.add(enr)
+                    db.session.flush()
+                    for sec in Section.query.filter_by(course_id=c.id).all():
+                        db.session.add(EnrollmentSection(enrollment_id=enr.id, section_id=sec.id, completed=False))
+                    auto_added += 1
+
+    db.session.add(Notification(
+        user_id=user.id,
+        notification_type='plan_upgrade',
+        title=f'Plan Updated: {user.plan_tier_label}',
+        message=f"🎉 Your Pace Academy plan is now {user.plan_tier_label}!",
+        link_url='/student/dashboard'
+    ))
+    db.session.commit()
+
+    extra = f" Auto-enrolled {auto_added} matching course(s)." if auto_added else ""
+    flash(f"Updated {user.full_name}'s plan tier to {user.plan_tier_label}.{extra}", 'success')
+    return redirect(url_for('admin.user_detail', user_id=user_id))
+
+
+@admin_bp.route('/users/<int:user_id>/enroll-course', methods=['POST'])
+@admin_required
+def admin_enroll_student_course(user_id):
+    """Directly enroll an existing student into any approved course (+ optional SDP/corporate cohort)."""
+    from app.models import EnrollmentSection, Notification
+    from app.routes.cohorts import CourseCohort, CourseCohortMember
+
+    user = User.query.get_or_404(user_id)
+    if user.role != 'student':
+        flash('Only student accounts can be enrolled in courses.', 'warning')
+        return redirect(url_for('admin.user_detail', user_id=user_id))
+
+    course_id = request.form.get('course_id', type=int)
+    cohort_id = request.form.get('cohort_id', type=int)
+    if not course_id:
+        flash('Please select a course to enroll the student in.', 'warning')
+        return redirect(url_for('admin.user_detail', user_id=user_id))
+
+    course = Course.query.get_or_404(course_id)
+    enrollment = Enrollment.query.filter_by(student_id=user.id, course_id=course.id).first()
+    if enrollment:
+        if enrollment.is_blocked:
+            enrollment.is_blocked = False
+            enrollment.block_reason = None
+            flash(f"Restored {user.full_name}'s access to '{course.title}'.", 'success')
+        else:
+            flash(f"{user.full_name} is already enrolled in '{course.title}'.", 'info')
+    else:
+        enrollment = Enrollment(student_id=user.id, course_id=course.id)
+        db.session.add(enrollment)
+        db.session.flush()
+        for sec in Section.query.filter_by(course_id=course.id).all():
+            db.session.add(EnrollmentSection(enrollment_id=enrollment.id, section_id=sec.id, completed=False))
+        db.session.add(Notification(
+            user_id=user.id,
+            notification_type='course_enrollment',
+            title=f"Enrolled in {course.title}",
+            message=f"📚 You have been enrolled in '{course.title}'! Open your dashboard to start learning.",
+            link_url='/student/dashboard',
+            related_course_id=course.id
+        ))
+
+    cohort_msg = ""
+    if cohort_id:
+        cohort = db.session.get(CourseCohort, cohort_id)
+        if cohort and cohort.course_id == course.id:
+            existing_mem = CourseCohortMember.query.filter_by(course_id=course.id, student_id=user.id).first()
+            if existing_mem:
+                existing_mem.cohort_id = cohort.id
+            else:
+                db.session.add(CourseCohortMember(cohort_id=cohort.id, course_id=course.id, student_id=user.id))
+            cohort_msg = f" (Cohort: {cohort.name})"
+
+    db.session.commit()
+
+    try:
+        from app.utils.email import send_enrollment_email
+        send_enrollment_email(user, course)
+    except Exception:
+        pass
+
+    flash(f"Enrolled {user.full_name} in '{course.title}'{cohort_msg}.", 'success')
+    return redirect(url_for('admin.user_detail', user_id=user_id))
 
 
 @admin_bp.route('/users/<int:user_id>/enrollment/<int:enrollment_id>/block', methods=['POST'])

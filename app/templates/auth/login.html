@@ -318,9 +318,15 @@
             </form>
 
             <!-- Footer Text -->
-            <div class="mt-8 text-center">
-                <p class="text-gray-400 text-sm">
-                    Contact admin for account access
+            <div class="mt-7 pt-5 border-t border-gray-100 text-center space-y-1.5">
+                <p class="text-gray-600 text-sm">
+                    New learner?
+                    <a href="{{ url_for('auth.register') }}" class="font-bold text-blue-600 hover:text-blue-700">
+                        Create a Free Starter Account →
+                    </a>
+                </p>
+                <p class="text-gray-400 text-xs">
+                    SDP &amp; Corporate cohorts: sign in with your assigned credentials
                 </p>
             </div>
         </div>

@@ -26,6 +26,13 @@ student_bp = Blueprint('student', __name__, url_prefix='/student')
 @student_required
 def dashboard():
     """Learner dashboard: enrolled courses, progress, and upcoming items."""
+    # Automatically enroll Free Starter / High School students into any newly published free courses (e.g. English & L.O.)
+    try:
+        from app.routes.auth import ensure_free_starter_enrollments
+        ensure_free_starter_enrollments(current_user)
+    except Exception as auto_err:
+        logger.warning(f"Free starter auto-enroll check skipped: {auto_err}")
+
     # Enrolled approved courses
     enrolled_courses = Course.query.join(Enrollment) \
         .filter(Enrollment.student_id == current_user.id) \
@@ -118,9 +125,19 @@ def dashboard():
         e.course_id for e in Enrollment.query.filter_by(student_id=current_user.id, is_blocked=True).all()
     }
 
+    # Public courses available for 1-click upgrade/unlock (shown cleanly to Free Starter & B2C learners)
+    enrolled_ids = {c.id for c in enrolled_courses}
+    available_upgrade_courses = []
+    if current_user.effective_plan_tier != 'sponsored':
+        q_avail = Course.query.filter(Course.status == 'approved', Course.visibility != 'private')
+        if enrolled_ids:
+            q_avail = q_avail.filter(~Course.id.in_(enrolled_ids))
+        available_upgrade_courses = q_avail.order_by(Course.created_at.desc()).limit(6).all()
+
     return render_template(
         'student/dashboard.html',
         courses=enrolled_courses,
+        available_upgrade_courses=available_upgrade_courses,
         blocked_course_ids=blocked_course_ids,
         progress_by_course=progress_by_course,
         continue_learning=sorted(continue_learning, key=lambda x: x['last_accessed'], reverse=True)[:6],
@@ -133,6 +150,75 @@ def dashboard():
             'in_progress': in_progress
         }
     )
+
+
+@student_bp.route('/request-upgrade', methods=['POST'])
+@login_required
+@student_required
+def request_upgrade():
+    """1-click upgrade or course enrollment request for already-logged-in learners."""
+    from app.models import Lead
+    from app.utils.email import send_email
+
+    plan_code = (request.form.get('plan_code') or '').strip()
+    course_id = request.form.get('course_id', type=int)
+
+    PLAN_OFFERS = {
+        'matric_core': ('Matric Core — R49 / month', 'school_plan'),
+        'varsity_pro': ('Varsity & Skills Pro — R79 / month', 'school_plan'),
+        'skills_all_access': ('All-Access Digital Skills Pass — R89 / month', 'skills_plan'),
+        'accredited_course': ('Accredited Qualification Pass — R799 once-off', 'skills_plan'),
+    }
+
+    course = db.session.get(Course, course_id) if course_id else None
+    if course:
+        target_label = f"Course Unlock: {course.title} (R{int(course.price) if course.price else 99})"
+        lead_type = 'individual'
+    elif plan_code in PLAN_OFFERS:
+        target_label, lead_type = PLAN_OFFERS[plan_code]
+    else:
+        target_label, lead_type = ('Plan Upgrade Request', 'school_plan')
+
+    full_name = current_user.full_name
+    phone = current_user.contact or 'On Profile'
+
+    lead = Lead(
+        full_name=full_name,
+        email=current_user.email,
+        phone=phone,
+        course_id=course.id if course else None,
+        lead_type=lead_type,
+        employment_status=f"Current Tier: {current_user.plan_tier_label}",
+        inquiry_type=f"🔄 Upgrade: {target_label}",
+        message=(
+            f"Existing Student Upgrade Request (User ID #{current_user.id} · {current_user.email}) | "
+            f"Current Tier: {current_user.plan_tier_label} | Requested: {target_label}"
+        ),
+    )
+    db.session.add(lead)
+    db.session.commit()
+
+    try:
+        send_email(
+            subject=f"Student Upgrade Request: {target_label} - {full_name}",
+            recipient='adamdono@pace-academy.co.za',
+            template='admin_admission_alert',
+            full_name=full_name,
+            email=current_user.email,
+            phone=phone,
+            employment_status=current_user.plan_tier_label,
+            message=lead.message,
+            course_title=target_label,
+        )
+    except Exception:
+        pass
+
+    flash(
+        f"🎉 Upgrade request for {target_label} received! Our admissions team will contact you via WhatsApp/email to activate it on your account.",
+        'success'
+    )
+    next_url = request.form.get('next') or request.referrer or url_for('student.dashboard')
+    return redirect(next_url)
 
 @student_bp.route('/course-progress')
 @login_required
@@ -2030,8 +2116,8 @@ def ai_tutor_chat():
     spark_record = StudentAISparkUsage.query.filter_by(user_id=current_user.id, date_str=today_str).first()
     current_sparks = spark_record.sparks_used if spark_record else 0
     
-    is_pro = getattr(current_user, 'is_pro', False) or current_user.role in ['teacher', 'admin']
-    max_sparks = 9999 if is_pro else 50  # 50 sparks/day for free users, unlimited for Pro/Matric Core
+    is_pro = current_user.is_pro
+    max_sparks = 9999 if is_pro else 5  # 5 free daily trial text sparks on Free Starter, unlimited on paid & SDP tiers
 
     if not is_pro and current_sparks >= max_sparks:
         return jsonify({
@@ -2040,7 +2126,7 @@ def ai_tutor_chat():
             'quota_remaining': 0,
             'quota_total': max_sparks,
             'mascot_state': 'encouraging',
-            'response': "🔒 **Bookworm AI Tutor** daily sparks reached! You have used your 50 free daily sparks today. Upgrade to **Matric Core** or **Varsity & Skills Pro** for unlimited 24/7 AI tutoring, past paper drills, and personal study scheduling!"
+            'response': "🔒 **Bookworm AI Tutor** daily trial limit reached (5/5 free sparks used today)! Upgrade to **Matric Core (R49/month)** or **All-Access Skills (R89/month)** for unlimited 24/7 Voice & Text AI coaching!"
         }), 200
 
     course_title = None
@@ -2231,8 +2317,8 @@ def ai_tutor_quota():
     spark_record = StudentAISparkUsage.query.filter_by(user_id=current_user.id, date_str=today_str).first()
     current_sparks = spark_record.sparks_used if spark_record else 0
 
-    is_pro = getattr(current_user, 'is_pro', False) or current_user.role in ['teacher', 'admin']
-    max_sparks = 9999 if is_pro else 50
+    is_pro = current_user.is_pro
+    max_sparks = 9999 if is_pro else 5
     
     return jsonify({
         'is_pro': is_pro,
@@ -2379,6 +2465,15 @@ def upload_report_card():
     from werkzeug.utils import secure_filename
     from app.models import StudentReportCard, StudentStudyTimetable
     from app.services.ai_tutor import AITutorService
+
+    # Free Starter includes 1 official Report Card APS scan; unlimited term scans require Matric Core / Pro
+    existing_report_count = StudentReportCard.query.filter_by(user_id=current_user.id).count()
+    if not current_user.is_pro and existing_report_count >= 1:
+        return jsonify({
+            'success': False,
+            'upgrade_required': True,
+            'error': 'Free Starter includes 1 official Report Card APS scan. Upgrade to Matric Core (R49/month) to upload unlimited term reports & unlock your Adaptive Weekly Study Timetable!'
+        }), 403
 
     if 'report_file' not in request.files:
         return jsonify({'success': False, 'error': 'No file uploaded.'}), 400
@@ -2604,6 +2699,12 @@ def select_career_target():
 @login_required
 def ai_tutor_speak():
     """Generates realistic human neural voice audio for Bookworm message"""
+    if not current_user.is_pro:
+        return jsonify({
+            'success': False,
+            'pro_only': True,
+            'message': '24/7 Bookworm Voice AI is unlocked on Matric Core (R49/mo) and paid/SDP plans.'
+        }), 200
     from app.services.ai_tutor import AITutorService
     data = request.get_json() or {}
     text = data.get('text', '').strip()

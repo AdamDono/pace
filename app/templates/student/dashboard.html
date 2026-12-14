@@ -302,9 +302,26 @@
     </button>
   </div>
   {% else %}
-  <!-- Welcome Screen for New Users -->
-  <div class="bg-blue-600 rounded-3xl shadow-lg border border-blue-500 p-8 sm:p-12 text-center text-white max-w-3xl mx-auto mt-8">
-    <div class="text-6xl mb-6">👋</div>
+  <!-- Welcome Screen for New Users / Free Starter Launchpad -->
+  <div class="bg-blue-600 rounded-3xl shadow-lg border border-blue-500 p-8 sm:p-10 text-center text-white max-w-3xl mx-auto mt-6">
+    <div class="text-5xl mb-4">👋</div>
+    {% if not current_user.is_pro %}
+    <span class="inline-block px-3 py-1 rounded-full bg-white/20 border border-white/30 text-xs font-extrabold uppercase tracking-wider mb-3">
+      Free Starter Account Active
+    </span>
+    <h3 class="text-2xl sm:text-3xl font-bold mb-3">Welcome to Pace Academy, {{ current_user.first_name or current_user.username }}!</h3>
+    <p class="text-blue-100 text-sm sm:text-base mb-6 max-w-xl mx-auto leading-relaxed">
+      Your Free Starter account is ready. Free starter subjects (<strong>English &amp; Life Orientation</strong>) automatically appear right here as soon as they publish — and you can scan your <strong>1 Free Official School Report Card</strong> right now to unlock your verified University APS score!
+    </p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+      <a href="{{ url_for('student.career_guidance') }}" class="px-6 py-3 bg-white text-blue-600 font-bold rounded-xl hover:bg-gray-50 transition shadow-md text-sm">
+        📋 Scan Report Card &amp; Check APS →
+      </a>
+      <a href="{{ url_for('student.profile') }}" class="px-6 py-3 bg-blue-700 text-white border border-white/25 font-bold rounded-xl hover:bg-blue-800 transition text-sm">
+        Complete Your Profile
+      </a>
+    </div>
+    {% else %}
     <h3 class="text-2xl sm:text-3xl font-bold mb-4">Welcome to Pace Academy!</h3>
     <p class="text-blue-100 text-base sm:text-lg mb-8 max-w-xl mx-auto">
         Your learning journey starts here. You haven't been enrolled in any courses yet. Once an administrator assigns you to a course, it will appear right here on your dashboard.
@@ -313,6 +330,82 @@
         <a href="{{ url_for('student.profile') }}" class="px-6 py-3 bg-white text-blue-600 font-bold rounded-xl hover:bg-gray-50 transition shadow-md">
             Complete Your Profile
         </a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- 1-Click Plan Upgrade Banner for Free Starter Learners -->
+  {% if not current_user.is_pro %}
+  <div class="mt-8 bg-white rounded-2xl border-2 border-blue-100 p-5 sm:p-6 shadow-sm">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div class="space-y-1 max-w-xl">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-extrabold uppercase tracking-wider">
+          ⚡ Upgrade Anytime · No Long Contracts
+        </span>
+        <h3 class="text-lg sm:text-xl font-black text-gray-900">Unlock All Subjects, Unlimited Voice AI &amp; Accredited Skills</h3>
+        <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
+          Request an instant upgrade in 1 click using your current account — your existing progress and login stay untouched.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2.5 shrink-0">
+        <form method="POST" action="{{ url_for('student.request_upgrade') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_code" value="matric_core">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer">
+            Upgrade: Matric Core (R49/mo)
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('student.request_upgrade') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_code" value="varsity_pro">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-extrabold shadow-sm transition cursor-pointer">
+            Varsity &amp; Skills Pro (R79/mo)
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('student.request_upgrade') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="plan_code" value="skills_all_access">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-extrabold transition cursor-pointer">
+            All-Access Skills (R89/mo)
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Available Courses Catalog (1-Click Unlock Request for Non-Sponsored Students) -->
+  {% if available_upgrade_courses %}
+  <div class="mt-8">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-lg sm:text-xl font-black text-gray-900">Explore More Courses</h2>
+        <p class="text-xs text-gray-500">Request enrollment into additional accredited or career tracks in one click</p>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {% for ucourse in available_upgrade_courses %}
+      <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs hover:shadow-md transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[11px] font-bold uppercase">{{ ucourse.category or 'Skills' }}</span>
+            <span class="text-xs font-black text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full">
+              {% if ucourse.pricing_type == 'free' or not ucourse.price %}Free{% else %}R{{ ucourse.price|int }}{% if ucourse.pricing_type == 'monthly' %}/mo{% endif %}{% endif %}
+            </span>
+          </div>
+          <h3 class="font-bold text-gray-900 text-sm sm:text-base mb-1 line-clamp-2">{{ ucourse.title }}</h3>
+          <p class="text-xs text-gray-500 line-clamp-2 mb-4">{{ ucourse.description|striptags|truncate(90) }}</p>
+        </div>
+        <form method="POST" action="{{ url_for('student.request_upgrade') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="course_id" value="{{ ucourse.id }}">
+          <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>🔒 Request Course Access</span>
+          </button>
+        </form>
+      </div>
+      {% endfor %}
     </div>
   </div>
   {% endif %}

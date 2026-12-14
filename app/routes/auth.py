@@ -390,7 +390,153 @@ def login():
         flash('Invalid email or password', 'danger')
     return render_template('auth/login.html', form=form)
 
-# Public registration disabled - users are created by admin/teachers only
+def ensure_free_starter_enrollments(user):
+    """
+    Auto-enroll Free Starter (and High School tier) learners into all approved public courses
+    marked with pricing_type == 'free' (e.g. English & Life Orientation).
+    Safe & idempotent: never overwrites blocked enrollments and never enrolls paid/private courses.
+    """
+    if not user or user.role != 'student':
+        return 0
+    if user.effective_plan_tier not in ('free', 'matric_core', 'varsity_pro'):
+        return 0
+
+    from app.models import Course, Enrollment, EnrollmentSection, Section
+    free_courses = Course.query.filter(
+        Course.status == 'approved',
+        Course.visibility != 'private',
+        Course.pricing_type == 'free'
+    ).all()
+    if not free_courses:
+        return 0
+
+    added = 0
+    for course in free_courses:
+        existing = Enrollment.query.filter_by(student_id=user.id, course_id=course.id).first()
+        if existing:
+            continue
+        enr = Enrollment(student_id=user.id, course_id=course.id)
+        db.session.add(enr)
+        db.session.flush()
+        for sec in Section.query.filter_by(course_id=course.id).all():
+            db.session.add(EnrollmentSection(enrollment_id=enr.id, section_id=sec.id, completed=False))
+        added += 1
+
+    if added > 0:
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            return 0
+    return added
+
+
+@auth_bp.route('/register', methods=['GET', 'POST'])
+def register():
+    """Instant self-registration for Free Starter (R0) learner accounts."""
+    if current_user.is_authenticated:
+        return redirect_based_on_role()
+
+    import re
+    from datetime import datetime
+    from app.models import Lead, Notification
+
+    if request.method == 'POST':
+        # 1. Anti-bot honeypot guard
+        if (request.form.get('website_url') or '').strip():
+            return redirect(url_for('auth.login'))
+
+        full_name = (request.form.get('full_name') or '').strip()
+        email = (request.form.get('email') or '').strip().lower()
+        phone = (request.form.get('phone') or '').strip()
+        learner_track = (request.form.get('learner_track') or 'Grade 12 (Matric)').strip()
+        password = request.form.get('password') or ''
+
+        if not (full_name and email and phone and password):
+            flash('Please fill in your name, email, WhatsApp number, and password.', 'danger')
+            return render_template('auth/register.html', form_data=request.form)
+
+        if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+            flash('Please enter a valid email address.', 'danger')
+            return render_template('auth/register.html', form_data=request.form)
+
+        if len(password) < 6:
+            flash('Password must be at least 6 characters long.', 'danger')
+            return render_template('auth/register.html', form_data=request.form)
+
+        existing_user = User.query.filter(db.func.lower(User.email) == email).first()
+        if existing_user:
+            flash('An account with this email already exists. Please sign in below.', 'info')
+            return redirect(url_for('auth.login'))
+
+        # Build clean unique username
+        parts = full_name.split(None, 1)
+        first_name = parts[0][:80] if parts else 'Learner'
+        last_name = parts[1][:80] if len(parts) > 1 else ''
+        base_un = re.sub(r'[^a-z0-9_]', '', full_name.lower().replace(' ', '_'))[:30] or email.split('@')[0][:30]
+        username = base_un
+        ctr = 1
+        while User.query.filter_by(username=username).first():
+            username = f"{base_un}{ctr}"
+            ctr += 1
+
+        user = User(
+            email=email,
+            username=username,
+            password=password,
+            role='student',
+            first_name=first_name,
+            last_name=last_name,
+            contact=phone[:120],
+            bio=f"Track: {learner_track}",
+            plan_tier='free',
+        )
+        user.last_login = datetime.utcnow()
+        user.login_count = 1
+        db.session.add(user)
+
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            flash('Could not create account right now. Please try again.', 'danger')
+            return render_template('auth/register.html', form_data=request.form)
+
+        # Auto-enroll any approved Free Starter courses (e.g. English & Life Orientation)
+        free_enrolled = ensure_free_starter_enrollments(user)
+
+        # Record in Admin Leads CRM so the team has full visibility + WhatsApp contact
+        try:
+            lead = Lead(
+                full_name=full_name,
+                email=email,
+                phone=phone,
+                lead_type='school_plan' if 'Grade' in learner_track or 'Matric' in learner_track else 'skills_plan',
+                employment_status=learner_track,
+                inquiry_type='Free Starter Self-Signup (R0)',
+                status='enrolled',
+                message=f"Instant Free Starter Registration | Track: {learner_track} | Auto-enrolled free courses: {free_enrolled}"
+            )
+            db.session.add(lead)
+            db.session.add(Notification(
+                user_id=user.id,
+                notification_type='welcome',
+                title='Welcome to Pace Academy Free Starter!',
+                message='Upload your official school report card in Career Guidance to calculate your verified University APS score.',
+                link_url='/student/career-guidance'
+            ))
+            db.session.commit()
+            from app.routes.analytics import record_analytics_event
+            record_analytics_event('free_starter_signup', event_label=learner_track, page_path='/register')
+        except Exception:
+            db.session.rollback()
+
+        login_user(user, remember=True)
+        session['pwa_persistent'] = True
+        flash(f'Welcome to Pace Academy, {first_name}! Your Free Starter account is active.', 'success')
+        return redirect(url_for('student.dashboard'))
+
+    return render_template('auth/register.html', form_data={})
 
 @auth_bp.route('/logout', methods=['GET', 'POST'])
 def logout():

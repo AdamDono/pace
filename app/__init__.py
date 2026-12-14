@@ -158,6 +158,7 @@ def create_app():
             
             # Check and add columns to users
             add_column_if_missing('users', 'id_number', 'VARCHAR(30)')
+            add_column_if_missing('users', 'plan_tier', "VARCHAR(30) DEFAULT 'sponsored'")
 
             # Ensure quiz_questions.correct_answer & quiz_answers.selected_answer support multi-select ('a,b,c') on Postgres
             add_column_if_missing('quiz_questions', 'question_type', 'VARCHAR(30) DEFAULT \'multiple_choice\'')

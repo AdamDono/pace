@@ -1033,8 +1033,8 @@ Ensure the output is clean JSON only.
         # Find aligned Pace courses
         aligned_courses = []
         for c in available_courses:
-            title_lower = c.get('title', '').lower()
-            cat_lower = c.get('category', '').lower()
+            title_lower = (c.get('title') or '').lower()
+            cat_lower = (c.get('category') or '').lower()
             aligned = False
             why = ""
 

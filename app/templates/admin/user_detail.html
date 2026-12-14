@@ -41,6 +41,14 @@
                     {% else %}bg-green-100 text-green-700{% endif %}">
                     {{ user.role|title }}
                 </span>
+                {% if user.role == 'student' %}
+                <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold
+                    {% if user.effective_plan_tier == 'free' %}bg-amber-100 text-amber-800 border border-amber-200
+                    {% elif user.effective_plan_tier == 'sponsored' %}bg-indigo-100 text-indigo-800 border border-indigo-200
+                    {% else %}bg-blue-100 text-blue-800 border border-blue-200{% endif %}">
+                    💎 {{ user.plan_tier_label }}
+                </span>
+                {% endif %}
                 {% if user.is_banned %}
                     <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">🚫 Banned</span>
                 {% elif user.is_suspended %}
@@ -112,6 +120,108 @@
         </div>
     </div>
 
+    <!-- ── Plan Tier & Direct Course Enrollment Controls (Students Only) ── -->
+    {% if user.role == 'student' %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- 1. Plan Tier Switcher -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">Plan &amp; Feature Tier</h3>
+                <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+                    {{ 'Unlimited Voice AI' if user.is_pro else 'Free Trial Limits' }}
+                </span>
+            </div>
+            <p class="text-xs text-gray-500 mb-4 leading-relaxed">
+                Upgrade a Free Starter learner to unlock unlimited 24/7 Bookworm Voice AI, Adaptive Study Timetables, and unlimited term report card scans.
+            </p>
+            <form method="POST" action="{{ url_for('admin.update_user_plan_tier', user_id=user.id) }}" class="space-y-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">Active Plan Tier</label>
+                    <select name="plan_tier" class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 bg-gray-50 focus:bg-white focus:border-blue-500 outline-none">
+                        {% for tier_key, tier_lbl in plan_tiers.items() %}
+                        <option value="{{ tier_key }}" {% if user.effective_plan_tier == tier_key %}selected{% endif %}>
+                            {{ tier_lbl }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-gray-600 font-medium cursor-pointer select-none">
+                    <input type="checkbox" name="auto_enroll_tier_courses" value="1" class="rounded text-blue-600">
+                    <span>Also auto-enroll matching public courses for this tier</span>
+                </label>
+                <button type="submit" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
+                    Save Plan Tier
+                </button>
+            </form>
+        </div>
+
+        <!-- 2. Direct Course (+ Optional Cohort) Enrollment -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-black text-gray-900 uppercase tracking-wider">+ Enroll in Course</h3>
+                <span class="text-xs text-gray-400 font-semibold">{{ available_courses|length }} available</span>
+            </div>
+            <p class="text-xs text-gray-500 mb-4 leading-relaxed">
+                Unlock any individual paid, accredited, or private SDP course on this student's account without changing their login password.
+            </p>
+            {% if available_courses %}
+            <form method="POST" action="{{ url_for('admin.admin_enroll_student_course', user_id=user.id) }}" class="space-y-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">Select Approved Course</label>
+                    <select name="course_id" id="adminEnrollCourseSelect" onchange="syncCohortDropdown()" required
+                            class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-800 bg-gray-50 focus:bg-white focus:border-blue-500 outline-none">
+                        {% for c in available_courses %}
+                        <option value="{{ c.id }}">
+                            {{ c.title }} ({% if c.pricing_type == 'free' or not c.price %}Free{% else %}R{{ c.price|int }}{% endif %}{% if c.visibility == 'private' %} · Private{% endif %})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div id="adminCohortWrap" class="hidden">
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">Assign to Cohort (Optional)</label>
+                    <select name="cohort_id" id="adminEnrollCohortSelect"
+                            class="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-800 bg-gray-50 focus:bg-white focus:border-blue-500 outline-none">
+                        <option value="">No specific cohort (General intake)</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-2.5 px-4 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer">
+                    + Enroll Student in Course
+                </button>
+            </form>
+            <script>
+                const COHORTS_BY_COURSE = {{ cohorts_by_course|tojson }};
+                function syncCohortDropdown() {
+                    const cSel = document.getElementById('adminEnrollCourseSelect');
+                    const wrap = document.getElementById('adminCohortWrap');
+                    const chSel = document.getElementById('adminEnrollCohortSelect');
+                    if (!cSel || !wrap || !chSel) return;
+                    const list = COHORTS_BY_COURSE[cSel.value] || [];
+                    chSel.innerHTML = '<option value="">No specific cohort (General intake)</option>';
+                    if (list.length > 0) {
+                        list.forEach(function (ch) {
+                            const opt = document.createElement('option');
+                            opt.value = ch.id;
+                            opt.textContent = ch.org ? (ch.name + ' · ' + ch.org) : ch.name;
+                            chSel.appendChild(opt);
+                        });
+                        wrap.classList.remove('hidden');
+                    } else {
+                        wrap.classList.add('hidden');
+                    }
+                }
+                document.addEventListener('DOMContentLoaded', syncCohortDropdown);
+            </script>
+            {% else %}
+            <div class="p-4 rounded-xl bg-gray-50 border border-gray-100 text-xs text-gray-500 font-medium text-center">
+                ✓ This student is already enrolled in all currently approved courses.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- ── Student Enrollments ── -->
     {% if user.role == 'student' %}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
@@ -138,7 +248,14 @@
                     {% endif %}
 
                     <div class="min-w-0">
-                        <p class="text-sm font-bold text-gray-900 truncate">{{ enrollment.course.title }}</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="text-sm font-bold text-gray-900 truncate">{{ enrollment.course.title }}</p>
+                            {% if student_cohorts and student_cohorts.get(enrollment.course_id) %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                🏷️ {{ student_cohorts.get(enrollment.course_id).name }}
+                            </span>
+                            {% endif %}
+                        </div>
                         <p class="text-xs text-gray-400">Enrolled {{ enrollment.enrolled_at.strftime('%b %d, %Y') if enrollment.enrolled_at else 'N/A' }}</p>
                         {% if enrollment.is_blocked %}
                             <p class="text-xs text-red-500 font-semibold mt-0.5">🚫 Blocked — {{ enrollment.block_reason or 'No reason given' }}</p>
