@@ -1,4 +1,8 @@
-<div id="section-content-{{ section.id }}">
+<div id="section-content-{{ section.id }}"
+     data-section-id="{{ section.id }}"
+     data-just-completed-section-id="{{ just_completed_section_id or '' }}"
+     data-next-section-id="{{ next_section_id or '' }}"
+     data-is-course-completed="{{ '1' if is_course_completed else '0' }}">
     {% set type_labels = {'lesson':'Lesson','video':'Video','quiz':'Quiz','assignment':'Assignment','resource':'Resource','url':'Link','3d':'3D Model'} %}
 
     <!-- Section Meta -->

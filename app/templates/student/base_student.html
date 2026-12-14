@@ -1145,24 +1145,27 @@
             }
         };
 
-        window._paceSplitIntoChunks = function(fullText, maxLen) {
-            const limit = maxLen || 280;
+        window._paceSplitIntoChunks = function(fullText, maxLen, firstChunkMaxLen) {
+            const restLimit = maxLen || 1200;
+            const firstLimit = firstChunkMaxLen || restLimit;
             const rawSentences = fullText.match(/[^.!?]+[.!?]*/g) || [fullText];
             const chunks = [];
             let buf = '';
+            const activeLimit = () => (chunks.length === 0 ? firstLimit : restLimit);
             for (const s of rawSentences) {
                 let clean = s.trim();
                 if (!clean) continue;
                 // Break ultra-long run-on sentences cleanly on commas/spaces
-                while (clean.length > limit) {
-                    let cut = clean.lastIndexOf(',', limit);
-                    if (cut < limit * 0.5) cut = clean.lastIndexOf(' ', limit);
-                    if (cut < 40) cut = limit;
+                while (clean.length > activeLimit()) {
+                    const lim = activeLimit();
+                    let cut = clean.lastIndexOf(',', lim);
+                    if (cut < lim * 0.5) cut = clean.lastIndexOf(' ', lim);
+                    if (cut < 40) cut = lim;
                     if (buf) { chunks.push(buf.trim()); buf = ''; }
                     chunks.push(clean.slice(0, cut + 1).trim());
                     clean = clean.slice(cut + 1).trim();
                 }
-                if ((buf + ' ' + clean).length > limit && buf) {
+                if ((buf + ' ' + clean).length > activeLimit() && buf) {
                     chunks.push(buf.trim());
                     buf = clean;
                 } else {
@@ -1179,7 +1182,7 @@
             }
             const controller = new AbortController();
             window._paceReadControllers.push(controller);
-            const timer = setTimeout(() => controller.abort(), 25000);
+            const timer = setTimeout(() => controller.abort(), 35000);
             try {
                 const res = await fetch('/student/api/ai-tutor/speak', {
                     method: 'POST',
@@ -1274,10 +1277,9 @@
                 window._paceReadBtn = btnEl;
             }
 
-            // Stream the entire lesson seamlessly using Bookworm's exact neural voice
-            // in clean ~1400-char sentence-aligned chunks with background prefetching of the next chunk
-            // (cuts API calls ~5x per lesson while keeping zero pause between chunks).
-            const chunks = window._paceSplitIntoChunks(rawText, 1400);
+            // Fast-start streaming: first chunk (~220 chars) starts speaking within ~2s,
+            // while remaining ~1200-char chunks prefetch seamlessly in the background.
+            const chunks = window._paceSplitIntoChunks(rawText, 1200, 220);
             let nextFetchPromise = window._paceFetchBookwormChunk(chunks[0], runId);
 
             for (let i = 0; i < chunks.length; i++) {

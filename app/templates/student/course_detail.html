@@ -459,19 +459,33 @@
         }
     }
 
-    // Instant Section Progression without page refresh
-    document.addEventListener('sectionCompleted', function (evt) {
-        console.log('⚡ Instant Section Completion Event:', evt.detail);
-        const data = evt.detail || {};
+    function scrollReaderToTop() {
+        const scrollBox = document.getElementById('reader-scroll-container');
+        if (scrollBox) {
+            scrollBox.scrollTop = 0;
+        }
+        window.scrollTo(0, 0);
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+                if (scrollBox) scrollBox.scrollTop = 0;
+                window.scrollTo(0, 0);
+            });
+        }
+    }
+
+    function applyCompletedSectionState(data) {
         const currentSecId = data.section_id || data.sectionId;
         const nextSecId = data.next_section_id || data.nextSectionId;
         const isCompleted = data.is_course_completed || data.isCourseCompleted;
+        const keepCurrentActive = Boolean(data.keep_current_active);
 
         // 1. Instantly render green checkmark for completed section
         if (currentSecId) {
             const currentBtn = document.getElementById('sidebar-link-' + currentSecId);
             if (currentBtn) {
                 currentBtn.setAttribute('data-completed', 'true');
+                currentBtn.removeAttribute('disabled');
+                currentBtn.classList.remove('cursor-not-allowed', 'opacity-50');
                 const iconBox = currentBtn.querySelector('.flex-shrink-0');
                 if (iconBox) {
                     iconBox.innerHTML = '<div class="w-4 h-4 rounded-full bg-green-500 flex items-center justify-center text-white font-bold shadow-sm" style="background-color:#10b981;color:#ffffff;font-size:10px;">✓</div>';
@@ -492,7 +506,7 @@
                     nextIconBox.innerHTML = '<div class="w-3.5 h-3.5 rounded-full border-2 border-gray-300"></div>';
                 }
 
-                if (!data.keep_current_active) {
+                if (!keepCurrentActive) {
                     syncActiveSidebarSection(nextSecId);
                     if (typeof stopTimeTracking === 'function') stopTimeTracking();
                     if (typeof startTimeTracking === 'function') startTimeTracking(nextSecId);
@@ -513,13 +527,20 @@
             if (progressText) progressText.textContent = pct + '%';
         }
 
-        // 4. Smooth scroll to top of reader container
-        const mainReader = document.getElementById('main-reader-content');
-        if (mainReader) mainReader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // 4. Always start the newly loaded section cleanly from the top
+        if (!keepCurrentActive) {
+            scrollReaderToTop();
+        }
 
         if (isCompleted && typeof confetti === 'function') {
             confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
         }
+    }
+
+    // Instant Section Progression without page refresh
+    document.addEventListener('sectionCompleted', function (evt) {
+        console.log('⚡ Instant Section Completion Event:', evt.detail);
+        applyCompletedSectionState(evt.detail || {});
     });
 
     // Mobile Syllabus Toggle
@@ -683,7 +704,7 @@
         </div>
 
         <!-- Right / Main Column: Reader Area -->
-        <div class="flex-1 bg-white flex flex-col min-w-0 h-full overflow-y-auto">
+        <div id="reader-scroll-container" class="flex-1 bg-white flex flex-col min-w-0 h-full overflow-y-auto">
             <!-- Top Bar / Breadcrumbs (Sticky Header) -->
             <div class="sticky top-0 z-30 px-4 sm:px-8 py-3.5 bg-gray-50/95 backdrop-blur-sm border-b border-gray-200 flex items-center justify-between flex-shrink-0 shadow-xs">
                 <div class="flex items-center space-x-2 min-w-0">
@@ -1688,10 +1709,26 @@
         if (evt.detail.target && evt.detail.target.id === 'main-reader-content') {
             const swappedSectionEl = evt.detail.target.querySelector('[id^="section-content-"]');
             if (swappedSectionEl) {
-                const swappedSecId = swappedSectionEl.id.replace('section-content-', '');
-                if (swappedSecId && typeof syncActiveSidebarSection === 'function') {
-                    syncActiveSidebarSection(swappedSecId);
+                // If HTMX response carried just-completed metadata (even when old form was detached from DOM), apply state reliably!
+                const justCompletedId = swappedSectionEl.getAttribute('data-just-completed-section-id');
+                const nextSecIdAttr = swappedSectionEl.getAttribute('data-next-section-id');
+                const isCourseDoneAttr = swappedSectionEl.getAttribute('data-is-course-completed') === '1';
+                if (justCompletedId) {
+                    applyCompletedSectionState({
+                        section_id: parseInt(justCompletedId, 10),
+                        next_section_id: nextSecIdAttr ? parseInt(nextSecIdAttr, 10) : null,
+                        is_course_completed: isCourseDoneAttr,
+                        keep_current_active: false
+                    });
+                } else {
+                    const swappedSecId = swappedSectionEl.id.replace('section-content-', '');
+                    if (swappedSecId && typeof syncActiveSidebarSection === 'function') {
+                        syncActiveSidebarSection(swappedSecId);
+                    }
+                    scrollReaderToTop();
                 }
+            } else {
+                scrollReaderToTop();
             }
             if (typeof updateNavigationButtons === 'function') {
                 setTimeout(updateNavigationButtons, 0);

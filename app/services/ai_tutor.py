@@ -464,26 +464,39 @@ Ensure the output is clean JSON only.
 
     @staticmethod
     def _synthesize_edge_neural_mp3(clean_text: str, voice: str = "Puck") -> Optional[str]:
-        """Fallback high-quality neural voice via Edge TTS when Gemini TTS quota is exhausted."""
+        """Fallback high-quality neural voice via Edge TTS (IPv4 connector prevents 40s IPv6 stalls)."""
         import asyncio
+        import socket
+        import aiohttp
         import edge_tts
 
         voice_map = {
-            "Puck": "en-US-AndrewMultilingualNeural",
+            "Puck": "en-US-AndrewNeural",
             "Charon": "en-ZA-LukeNeural",
             "Kore": "en-ZA-LeahNeural",
-            "Aoede": "en-US-AvaMultilingualNeural",
-            "Fenrir": "en-US-BrianMultilingualNeural",
+            "Aoede": "en-US-AvaNeural",
+            "Fenrir": "en-US-BrianNeural",
         }
-        edge_voice = voice_map.get(voice, "en-US-AndrewMultilingualNeural")
+        edge_voice = voice_map.get(voice, "en-US-AndrewNeural")
 
         async def _run() -> bytes:
-            comm = edge_tts.Communicate(clean_text, edge_voice, rate="-2%")
-            buf = io.BytesIO()
-            async for chunk in comm.stream():
-                if chunk.get("type") == "audio":
-                    buf.write(chunk["data"])
-            return buf.getvalue()
+            connector = aiohttp.TCPConnector(family=socket.AF_INET)
+            try:
+                comm = edge_tts.Communicate(
+                    clean_text,
+                    edge_voice,
+                    rate="-2%",
+                    connector=connector,
+                    connect_timeout=5,
+                    receive_timeout=18,
+                )
+                buf = io.BytesIO()
+                async for chunk in comm.stream():
+                    if chunk.get("type") == "audio":
+                        buf.write(chunk["data"])
+                return buf.getvalue()
+            finally:
+                await connector.close()
 
         loop = asyncio.new_event_loop()
         try:
@@ -550,36 +563,34 @@ Ensure the output is clean JSON only.
                 ssl_verify = True
 
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent?key={api_key}"
-            for _attempt in range(2):
-                try:
-                    res = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, timeout=22, verify=ssl_verify)
-                    if res.status_code == 200:
-                        data = res.json()
-                        pcm_b64 = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
-                        pcm_bytes = base64.b64decode(pcm_b64)
+            try:
+                res = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, timeout=12, verify=ssl_verify)
+                if res.status_code == 200:
+                    data = res.json()
+                    pcm_b64 = data["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+                    pcm_bytes = base64.b64decode(pcm_b64)
 
-                        wav_io = io.BytesIO()
-                        with wave.open(wav_io, 'wb') as wav_file:
-                            wav_file.setnchannels(1)
-                            wav_file.setsampwidth(2)
-                            wav_file.setframerate(24000)
-                            wav_file.writeframes(pcm_bytes)
+                    wav_io = io.BytesIO()
+                    with wave.open(wav_io, 'wb') as wav_file:
+                        wav_file.setnchannels(1)
+                        wav_file.setsampwidth(2)
+                        wav_file.setframerate(24000)
+                        wav_file.writeframes(pcm_bytes)
 
-                        wav_b64 = base64.b64encode(wav_io.getvalue()).decode('utf-8')
-                        audio_url = f"data:audio/wav;base64,{wav_b64}"
+                    wav_b64 = base64.b64encode(wav_io.getvalue()).decode('utf-8')
+                    audio_url = f"data:audio/wav;base64,{wav_b64}"
 
-                        if len(cls._AUDIO_CACHE) > 100:
-                            cls._AUDIO_CACHE.pop(next(iter(cls._AUDIO_CACHE)))
-                        cls._AUDIO_CACHE[cache_key] = audio_url
-                        return {"success": True, "audio_url": audio_url, "provider": "gemini"}
-                    else:
-                        last_error = f"{res.status_code}: {res.text[:160]}"
-                        if res.status_code == 429:
-                            # Avoid burning latency on repeated 429s when daily/RPM quota is exhausted
-                            cls._GEMINI_TTS_COOLDOWN_UNTIL = time.time() + 600
-                            break
-                except Exception as e:
-                    last_error = str(e)
+                    if len(cls._AUDIO_CACHE) > 100:
+                        cls._AUDIO_CACHE.pop(next(iter(cls._AUDIO_CACHE)))
+                    cls._AUDIO_CACHE[cache_key] = audio_url
+                    return {"success": True, "audio_url": audio_url, "provider": "gemini"}
+                else:
+                    last_error = f"{res.status_code}: {res.text[:160]}"
+                    if res.status_code == 429:
+                        # Avoid burning latency on repeated 429s when daily/RPM quota is exhausted
+                        cls._GEMINI_TTS_COOLDOWN_UNTIL = time.time() + 600
+            except Exception as e:
+                last_error = str(e)
 
         # Fallback: High-quality Edge Neural Voice (no robotic browser SpeechSynthesis)
         try:

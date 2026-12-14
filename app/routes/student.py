@@ -481,7 +481,10 @@ def get_section_content(section_id):
                                  course=course, 
                                  enrollment_section=target_es,
                                  interactive_questions=interactive_questions,
-                                 subtitles=subtitles))
+                                 subtitles=subtitles,
+                                 just_completed_section_id=section_id,
+                                 next_section_id=next_section_id,
+                                 is_course_completed=is_course_completed))
             
             import json
             trigger_payload = {
